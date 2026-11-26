@@ -234,7 +234,7 @@
         "accuracy": { "type": "number" },
         "best_id": { "type": ["integer", "null"] },
         "created_at": { "type": "string" },
-        "id": { "type": ["integer", "null"] },
+        "id": { "type": ["null"] },
         "max_combo": { "type": "integer" },
         "mode": { "$ref": "#/$defs/gameMode" },
         "mode_int": { "type": "integer" },
