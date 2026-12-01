@@ -13,6 +13,7 @@ import osu.mps.core.minus
 import osu.mps.core.toInstant
 import osu.mps.data.BeatmapDto
 import osu.mps.data.BeatmapsetDto
+import osu.mps.data.CountryDto
 import osu.mps.data.EventDto
 import osu.mps.data.EventType
 import osu.mps.data.GameDto
@@ -165,9 +166,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
 
                 val beatmapset = beatmap["beatmapset"]
 
-                if (beatmapset.jsonObject == null) {
-                    return@mapNotNull BeatmapsetDto(id = id)
-                }
+                if (beatmapset.isNull) return@mapNotNull null
 
                 BeatmapsetDto(
                     id = id,
@@ -179,6 +178,14 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                     creatorName = beatmapset["creator"].contentOrNull,
                     genreId = beatmapset["genre_id"].intOrNull,
                     languageId = beatmapset["language_id"].intOrNull,
+                    animeCover = beatmapset["anime_cover"].requireBoolean(),
+                    source = beatmapset["source"].requireString(),
+                    spotlight = beatmapset["spotlight"].requireBoolean(),
+                    nsfw = beatmapset["nsfw"].requireBoolean(),
+                    status = beatmapset["status"].requireString(),
+                    trackId = beatmapset.opt("track_id")?.intOrNull,
+                    hasTrackId = beatmapset.containsKey("track_id"),
+                    video = beatmapset["video"].requireBoolean(),
                 )
             }
     }
@@ -201,6 +208,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                     mode = beatmap["mode"].contentOrNull?.let(GameMode.Companion::dbValueOf),
                     totalLength = beatmap["total_length"].intOrNull,
                     creatorId = beatmap["user_id"].intOrNull,
+                    lazerOnly = beatmap.opt("lazer_only")?.requireBoolean() ?: false,
                 )
             }
     }
@@ -212,6 +220,12 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                 username = user["username"].contentOrNull,
                 countryCode = user["country_code"].contentOrNull,
                 avatarUrl = user["avatar_url"].contentOrNull,
+                defaultGroup = user["default_group"].contentOrNull,
+                profileColour = user["profile_colour"].contentOrNull,
+                profileHue = user["profile_hue"].intOrNull,
+                country = user.opt("country")?.takeUnless { it.isNull }?.let { country ->
+                    CountryDto(code = country["code"].requireString(), name = country["name"].requireString())
+                },
             )
         }
     }

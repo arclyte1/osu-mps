@@ -189,7 +189,8 @@
     },
     "beatmapset": {
       "type": "object",
-      "required": ["id"],
+      "required": ["id", "anime_cover", "source", "spotlight", "nsfw", "status", "video"],
+      "additionalProperties": false,
       "properties": {
         "id": { "type": "integer" },
         "artist": { "type": ["string", "null"] },
@@ -208,7 +209,7 @@
         "nsfw": { "type": "boolean" },
         "play_count": { "type": "integer" },
         "preview_url": { "type": ["string", "null"] },
-        "source": { "type": ["string", "null"] },
+        "source": { "type": "string" },
         "spotlight": { "type": "boolean" },
         "status": { "type": "string" },
         "track_id": { "type": ["integer", "null"] },
@@ -287,12 +288,32 @@
     },
     "user": {
       "type": "object",
-      "required": ["id"],
+      "required": ["id", "default_group", "profile_colour", "profile_hue"],
+      "additionalProperties": false,
       "properties": {
         "id": { "type": "integer" },
         "username": { "type": ["string", "null"] },
         "country_code": { "type": ["string", "null"] },
-        "avatar_url": { "type": ["string", "null"] }
+        "avatar_url": { "type": ["string", "null"] },
+        "default_group": { "type": ["string", "null"] },
+        "is_active": { "type": "boolean" },
+        "is_bot": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" },
+        "is_online": { "type": "boolean" },
+        "is_supporter": { "type": "boolean" },
+        "last_visit": { "type": ["string", "null"] },
+        "pm_friends_only": { "type": "boolean" },
+        "profile_colour": { "type": ["string", "null"] },
+        "profile_hue": { "type": ["integer", "null"] },
+        "country": {
+          "type": ["object", "null"],
+          "required": ["code", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "code": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
       }
     }
   }

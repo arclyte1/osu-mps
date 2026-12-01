@@ -19,6 +19,7 @@ repositories {
 }
 
 dependencies {
+    testImplementation(kotlin("test"))
     implementation("io.ktor:ktor-server-core-jvm:3.6.1")
     implementation("io.ktor:ktor-server-netty-jvm:3.6.1")
     implementation("io.ktor:ktor-server-content-negotiation-jvm:3.6.1")

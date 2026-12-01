@@ -69,6 +69,16 @@ data class PlayerDto(
     val username: String? = null,
     val countryCode: String? = null,
     val avatarUrl: String? = null,
+    val defaultGroup: String? = null,
+    val profileColour: String? = null,
+    val profileHue: Int? = null,
+    val country: CountryDto? = null,
+)
+
+@Serializable
+data class CountryDto(
+    val code: String,
+    val name: String,
 )
 
 @Serializable
@@ -82,6 +92,14 @@ data class BeatmapsetDto(
     val creatorName: String? = null,
     val genreId: Int? = null,
     val languageId: Int? = null,
+    val animeCover: Boolean,
+    val source: String,
+    val spotlight: Boolean,
+    val nsfw: Boolean,
+    val status: String,
+    val trackId: Int?,
+    val hasTrackId: Boolean,
+    val video: Boolean,
 )
 
 @Serializable
@@ -94,6 +112,7 @@ data class BeatmapDto(
     val mode: GameMode? = null,
     val totalLength: Int? = null,
     val creatorId: Int? = null,
+    val lazerOnly: Boolean = false,
 )
 
 @Serializable

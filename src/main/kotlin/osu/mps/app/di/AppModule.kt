@@ -4,6 +4,7 @@ import org.koin.dsl.module
 import osu.mps.config.AppConfig
 import osu.mps.data.BeatmapRepository
 import osu.mps.data.BeatmapsetRepository
+import osu.mps.data.CountryRepository
 import osu.mps.data.EventRepository
 import osu.mps.data.GameRepository
 import osu.mps.data.MatchParserQueueRepository
@@ -20,6 +21,7 @@ fun appModule(parserVersion: Short) = module {
     single { ScoreRepository() }
     single { EventRepository() }
     single { PlayerRepository() }
+    single { CountryRepository() }
     single { BeatmapsetRepository() }
     single { BeatmapRepository() }
     single { MatchParserQueueRepository() }
@@ -37,6 +39,7 @@ fun appModule(parserVersion: Short) = module {
             scoreRepository = get(),
             eventRepository = get(),
             playerRepository = get(),
+            countryRepository = get(),
             beatmapsetRepository = get(),
             beatmapRepository = get(),
             matchParserQueueRepository = get(),

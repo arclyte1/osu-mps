@@ -252,8 +252,18 @@ object PlayerTable : Table("player") {
     val username = text("username").nullable()
     val countryCode = text("country_code").nullable()
     val avatarUrl = text("avatar_url").nullable()
+    val defaultGroup = text("default_group").nullable()
+    val profileColour = text("profile_colour").nullable()
+    val profileHue = integer("profile_hue").nullable()
 
     override val primaryKey = PrimaryKey(id)
+}
+
+object CountryTable : Table("country") {
+    val code = text("code")
+    val name = text("name")
+
+    override val primaryKey = PrimaryKey(code)
 }
 
 object BeatmapsetTable : Table("beatmapset") {
@@ -266,6 +276,13 @@ object BeatmapsetTable : Table("beatmapset") {
     val creatorName = text("creator_name").nullable()
     val genreId = integer("genre_id").nullable()
     val languageId = integer("language_id").nullable()
+    val animeCover = bool("anime_cover").nullable()
+    val sourceName = text("source").nullable()
+    val spotlight = bool("spotlight").nullable()
+    val nsfw = bool("nsfw").nullable()
+    val status = text("status").nullable()
+    val trackId = integer("track_id").nullable()
+    val video = bool("video").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -279,6 +296,7 @@ object BeatmapTable : Table("beatmap") {
     val mode = pgEnum<GameMode>("game_mode", "gamemode").nullable()
     val totalLength = integer("total_length").nullable()
     val creatorId = integer("creator_id").nullable()
+    val lazerOnly = bool("lazer_only")
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -302,6 +320,7 @@ val AllTables = arrayOf(
     GameTable,
     ScoreTable,
     MatchParserQueueTable,
+    CountryTable,
     PlayerTable,
     BeatmapsetTable,
     BeatmapTable,

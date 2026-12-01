@@ -8,6 +8,55 @@ object DatabaseMigrations {
     fun run() {
         addMatchParserVersion()
         allowUnknownScoreDetails()
+        addBeatmapLazerOnly()
+        addBeatmapsetAndPlayerFields()
+    }
+
+    private fun addBeatmapsetAndPlayerFields() {
+        TransactionManager.current().exec(
+            """
+            DO $$ BEGIN
+                IF to_regclass('public.beatmapset') IS NOT NULL THEN
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS anime_cover BOOLEAN;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS source TEXT;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS spotlight BOOLEAN;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS nsfw BOOLEAN;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS status TEXT;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS track_id INTEGER;
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS video BOOLEAN;
+                END IF;
+                IF to_regclass('public.player') IS NOT NULL THEN
+                    ALTER TABLE public.player ADD COLUMN IF NOT EXISTS default_group TEXT;
+                    ALTER TABLE public.player ADD COLUMN IF NOT EXISTS profile_colour TEXT;
+                    ALTER TABLE public.player ADD COLUMN IF NOT EXISTS profile_hue INTEGER;
+                END IF;
+            END $$;
+            """.trimIndent()
+        )
+    }
+
+    private fun addBeatmapLazerOnly() {
+        TransactionManager.current().exec(
+            """
+            DO $$ BEGIN
+                IF to_regclass('public.beatmap') IS NOT NULL THEN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_attribute WHERE attrelid = 'public.beatmap'::regclass
+                          AND attname = 'lazer_only' AND NOT attisdropped
+                    ) THEN
+                        ALTER TABLE public.beatmap ADD COLUMN lazer_only BOOLEAN NOT NULL DEFAULT FALSE;
+                        ALTER TABLE public.beatmap ALTER COLUMN lazer_only DROP DEFAULT;
+                    ELSIF EXISTS (
+                        SELECT 1 FROM pg_attribute WHERE attrelid = 'public.beatmap'::regclass
+                          AND attname = 'lazer_only' AND NOT attisdropped AND NOT attnotnull
+                    ) THEN
+                        UPDATE public.beatmap SET lazer_only = FALSE WHERE lazer_only IS NULL;
+                        ALTER TABLE public.beatmap ALTER COLUMN lazer_only SET NOT NULL;
+                    END IF;
+                END IF;
+            END $$;
+            """.trimIndent()
+        )
     }
 
     private fun addMatchParserVersion() {

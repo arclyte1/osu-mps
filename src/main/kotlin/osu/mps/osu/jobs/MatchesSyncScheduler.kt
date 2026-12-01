@@ -11,6 +11,7 @@ import osu.mps.data.MatchParserQueueStatus
 import osu.mps.osu.GetMatchResult
 import osu.mps.data.BeatmapRepository
 import osu.mps.data.BeatmapsetRepository
+import osu.mps.data.CountryRepository
 import osu.mps.data.EventRepository
 import osu.mps.data.GameRepository
 import osu.mps.data.MatchParserQueueRepository
@@ -29,6 +30,7 @@ class MatchesSyncScheduler(
     private val scoreRepository: ScoreRepository,
     private val eventRepository: EventRepository,
     private val playerRepository: PlayerRepository,
+    private val countryRepository: CountryRepository,
     private val beatmapsetRepository: BeatmapsetRepository,
     private val beatmapRepository: BeatmapRepository,
     private val matchParserQueueRepository: MatchParserQueueRepository,
@@ -121,8 +123,13 @@ class MatchesSyncScheduler(
                     gameRepository.upsert(*matchResult.games.toTypedArray())
                     scoreRepository.upsert(*matchResult.scores.toTypedArray())
                     beatmapsetRepository.upsert(*matchResult.beatmapsets.toTypedArray())
+                    val knownBeatmapsets = matchResult.beatmapsets.mapTo(mutableSetOf()) { it.id }
+                    beatmapsetRepository.insertPlaceholders(
+                        matchResult.beatmaps.map { it.beatmapsetId }.filter { it !in knownBeatmapsets }
+                    )
                     beatmapRepository.upsert(*matchResult.beatmaps.toTypedArray())
                     playerRepository.upsert(*matchResult.players.toTypedArray())
+                    countryRepository.upsert(*matchResult.players.mapNotNull { it.country }.toTypedArray())
                     matchTitleChangeRepository.upsert(*matchResult.matchTitleChanges.toTypedArray())
 
                     if (matchResult.isReachedEnd) {

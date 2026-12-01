@@ -4,6 +4,7 @@ import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.alias
+import org.jetbrains.exposed.sql.batchInsert
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.max
 import org.jetbrains.exposed.sql.selectAll
@@ -81,27 +82,62 @@ class EventRepository {
 
 class PlayerRepository {
     fun upsert(vararg players: PlayerDto): Int = transaction {
-        PlayerTable.upsertCount(players) { player ->
-            this[PlayerTable.id] = player.id
-            player.username?.let { this[PlayerTable.username] = it }
-            player.countryCode?.let { this[PlayerTable.countryCode] = it }
-            player.avatarUrl?.let { this[PlayerTable.avatarUrl] = it }
+        players.groupAdjacentBy { player ->
+            listOf(player.username != null, player.countryCode != null, player.avatarUrl != null)
+        }.sumOf { group ->
+            PlayerTable.upsertCount(group.toTypedArray()) { player ->
+                this[PlayerTable.id] = player.id
+                player.username?.let { this[PlayerTable.username] = it }
+                player.countryCode?.let { this[PlayerTable.countryCode] = it }
+                player.avatarUrl?.let { this[PlayerTable.avatarUrl] = it }
+                this[PlayerTable.defaultGroup] = player.defaultGroup
+                this[PlayerTable.profileColour] = player.profileColour
+                this[PlayerTable.profileHue] = player.profileHue
+            }
+        }
+    }
+}
+
+class CountryRepository {
+    fun upsert(vararg countries: CountryDto): Int = transaction {
+        CountryTable.upsertCount(countries.distinctBy { it.code }.toTypedArray()) { country ->
+            this[CountryTable.code] = country.code
+            this[CountryTable.name] = country.name
         }
     }
 }
 
 class BeatmapsetRepository {
+    fun insertPlaceholders(ids: Collection<Int>) = transaction {
+        BeatmapsetTable.batchInsert(ids.distinct(), ignore = true, shouldReturnGeneratedValues = false) { id ->
+            this[BeatmapsetTable.id] = id
+        }
+    }
+
     fun upsert(vararg beatmapsets: BeatmapsetDto): Int = transaction {
-        BeatmapsetTable.upsertCount(beatmapsets) { beatmapset ->
-            this[BeatmapsetTable.id] = beatmapset.id
-            beatmapset.artist?.let { this[BeatmapsetTable.artist] = it }
-            beatmapset.artistUnicode?.let { this[BeatmapsetTable.artistUnicode] = it }
-            beatmapset.title?.let { this[BeatmapsetTable.title] = it }
-            beatmapset.titleUnicode?.let { this[BeatmapsetTable.titleUnicode] = it }
-            beatmapset.creatorId?.let { this[BeatmapsetTable.creatorId] = it }
-            beatmapset.creatorName?.let { this[BeatmapsetTable.creatorName] = it }
-            beatmapset.genreId?.let { this[BeatmapsetTable.genreId] = it }
-            beatmapset.languageId?.let { this[BeatmapsetTable.languageId] = it }
+        beatmapsets.groupAdjacentBy { beatmapset ->
+            listOf(beatmapset.artist != null, beatmapset.artistUnicode != null, beatmapset.title != null,
+                beatmapset.titleUnicode != null, beatmapset.creatorId != null, beatmapset.creatorName != null,
+                beatmapset.genreId != null, beatmapset.languageId != null, beatmapset.hasTrackId)
+        }.sumOf { group ->
+            BeatmapsetTable.upsertCount(group.toTypedArray()) { beatmapset ->
+                this[BeatmapsetTable.id] = beatmapset.id
+                beatmapset.artist?.let { this[BeatmapsetTable.artist] = it }
+                beatmapset.artistUnicode?.let { this[BeatmapsetTable.artistUnicode] = it }
+                beatmapset.title?.let { this[BeatmapsetTable.title] = it }
+                beatmapset.titleUnicode?.let { this[BeatmapsetTable.titleUnicode] = it }
+                beatmapset.creatorId?.let { this[BeatmapsetTable.creatorId] = it }
+                beatmapset.creatorName?.let { this[BeatmapsetTable.creatorName] = it }
+                beatmapset.genreId?.let { this[BeatmapsetTable.genreId] = it }
+                beatmapset.languageId?.let { this[BeatmapsetTable.languageId] = it }
+                this[BeatmapsetTable.animeCover] = beatmapset.animeCover
+                this[BeatmapsetTable.sourceName] = beatmapset.source
+                this[BeatmapsetTable.spotlight] = beatmapset.spotlight
+                this[BeatmapsetTable.nsfw] = beatmapset.nsfw
+                this[BeatmapsetTable.status] = beatmapset.status
+                if (beatmapset.hasTrackId) this[BeatmapsetTable.trackId] = beatmapset.trackId
+                this[BeatmapsetTable.video] = beatmapset.video
+            }
         }
     }
 }
@@ -111,6 +147,7 @@ class BeatmapRepository {
         BeatmapTable.upsertCount(beatmaps) { beatmap ->
             this[BeatmapTable.id] = beatmap.id
             this[BeatmapTable.beatmapsetId] = beatmap.beatmapsetId
+            this[BeatmapTable.lazerOnly] = beatmap.lazerOnly
             beatmap.status?.let { this[BeatmapTable.status] = it }
             beatmap.difficultyRating?.let { this[BeatmapTable.difficultyRating] = it }
             beatmap.version?.let { this[BeatmapTable.version] = it }
