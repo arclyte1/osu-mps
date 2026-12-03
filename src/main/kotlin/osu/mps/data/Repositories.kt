@@ -9,6 +9,7 @@ import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.max
 import org.jetbrains.exposed.sql.selectAll
 import org.jetbrains.exposed.sql.transactions.transaction
+import java.sql.Connection
 import java.time.Instant
 
 class MatchRepository(private val parserVersion: Short) {
@@ -16,7 +17,7 @@ class MatchRepository(private val parserVersion: Short) {
         MatchTable.upsertCount(matches, onUpdateExclude = listOf(MatchTable.parserVersion)) { match ->
             this[MatchTable.id] = match.id
             this[MatchTable.parserVersion] = parserVersion
-            this[MatchTable.name] = match.name
+            this[MatchTable.name] = match.name?.withoutPostgresNul()
             this[MatchTable.startTime] = match.startTime.toInstantOrNull()
             this[MatchTable.endTime] = match.endTime.toInstantOrNull()
         }
@@ -81,8 +82,8 @@ class EventRepository {
 }
 
 class PlayerRepository {
-    fun upsert(vararg players: PlayerDto): Int = transaction {
-        players.groupAdjacentBy { player ->
+    fun upsert(vararg players: PlayerDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        players.sortedBy { it.id }.toTypedArray().groupAdjacentBy { player ->
             listOf(player.username != null, player.countryCode != null, player.avatarUrl != null)
         }.sumOf { group ->
             PlayerTable.upsertCount(group.toTypedArray()) { player ->
@@ -99,8 +100,8 @@ class PlayerRepository {
 }
 
 class CountryRepository {
-    fun upsert(vararg countries: CountryDto): Int = transaction {
-        CountryTable.upsertCount(countries.distinctBy { it.code }.toTypedArray()) { country ->
+    fun upsert(vararg countries: CountryDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        CountryTable.upsertCount(countries.distinctBy { it.code }.sortedBy { it.code }.toTypedArray()) { country ->
             this[CountryTable.code] = country.code
             this[CountryTable.name] = country.name
         }
@@ -108,14 +109,14 @@ class CountryRepository {
 }
 
 class BeatmapsetRepository {
-    fun insertPlaceholders(ids: Collection<Int>) = transaction {
-        BeatmapsetTable.batchInsert(ids.distinct(), ignore = true, shouldReturnGeneratedValues = false) { id ->
+    fun insertPlaceholders(ids: Collection<Int>) = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        BeatmapsetTable.batchInsert(ids.distinct().sorted(), ignore = true, shouldReturnGeneratedValues = false) { id ->
             this[BeatmapsetTable.id] = id
         }
     }
 
-    fun upsert(vararg beatmapsets: BeatmapsetDto): Int = transaction {
-        beatmapsets.groupAdjacentBy { beatmapset ->
+    fun upsert(vararg beatmapsets: BeatmapsetDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        beatmapsets.sortedBy { it.id }.toTypedArray().groupAdjacentBy { beatmapset ->
             listOf(beatmapset.artist != null, beatmapset.artistUnicode != null, beatmapset.title != null,
                 beatmapset.titleUnicode != null, beatmapset.creatorId != null, beatmapset.creatorName != null,
                 beatmapset.genreId != null, beatmapset.languageId != null, beatmapset.hasTrackId)
@@ -143,8 +144,8 @@ class BeatmapsetRepository {
 }
 
 class BeatmapRepository {
-    fun upsert(vararg beatmaps: BeatmapDto): Int = transaction {
-        BeatmapTable.upsertCount(beatmaps) { beatmap ->
+    fun upsert(vararg beatmaps: BeatmapDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        BeatmapTable.upsertCount(beatmaps.sortedBy { it.id }.toTypedArray()) { beatmap ->
             this[BeatmapTable.id] = beatmap.id
             this[BeatmapTable.beatmapsetId] = beatmap.beatmapsetId
             this[BeatmapTable.lazerOnly] = beatmap.lazerOnly
@@ -165,8 +166,8 @@ class MatchParserQueueRepository {
             this[MatchParserQueueTable.lastChecked] = Instant.parse(entry.lastChecked)
             this[MatchParserQueueTable.matchStatus] = entry.matchStatus
             this[MatchParserQueueTable.lastParsedEventId] = entry.lastParsedEventId
-            this[MatchParserQueueTable.errorText] = entry.errorText
-            this[MatchParserQueueTable.rawJson] = entry.rawJson
+            this[MatchParserQueueTable.errorText] = entry.errorText?.withoutPostgresNul()
+            this[MatchParserQueueTable.rawJson] = entry.rawJson?.withoutPostgresNul()
         }
     }
 
@@ -203,7 +204,7 @@ class MatchTitleChangeRepository {
             this[MatchTitleChange.matchId] = entry.matchId
             this[MatchTitleChange.eventId] = entry.eventId
             this[MatchTitleChange.timestamp] = Instant.parse(entry.timestamp)
-            this[MatchTitleChange.title] = entry.title
+            this[MatchTitleChange.title] = entry.title.withoutPostgresNul()
         }
     }
 

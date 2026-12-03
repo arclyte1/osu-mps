@@ -6,6 +6,8 @@ import org.jetbrains.exposed.sql.statements.BatchUpsertStatement
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import java.time.Instant
 
+internal fun String.withoutPostgresNul(): String = replace("\u0000", "")
+
 internal fun String?.toInstantOrNull(): Instant? = this?.let(Instant::parse)
 
 internal fun <T, K> Array<out T>.groupAdjacentBy(key: (T) -> K): List<List<T>> {

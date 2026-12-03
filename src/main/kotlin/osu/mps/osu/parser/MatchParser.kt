@@ -26,6 +26,7 @@ import osu.mps.data.ScoreDto
 import osu.mps.data.ScoringType
 import osu.mps.data.TeamType
 import osu.mps.data.modsListToInt
+import osu.mps.data.withoutPostgresNul
 import osu.mps.osu.GetMatchResult
 
 class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
@@ -231,7 +232,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
     }
 
     private fun parseMatchTitleChanges(jsonCursor: JsonCursor): List<MatchTitleChangeDto> {
-        var lastMatchTitle = lastParsedMatchTitle ?: jsonCursor["match"]["name"].requireString()
+        var lastMatchTitle = (lastParsedMatchTitle ?: jsonCursor["match"]["name"].requireString()).withoutPostgresNul()
 
         val titleChanges = mutableListOf<MatchTitleChangeDto>()
 
@@ -241,7 +242,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
             val type = event["detail"]["type"].requireString()
 
             if (type == "other") {
-                val text = event["detail"]["text"].requireString()
+                val text = event["detail"]["text"].requireString().withoutPostgresNul()
                 if (text != lastMatchTitle) {
                     titleChanges.add(
                         MatchTitleChangeDto(
