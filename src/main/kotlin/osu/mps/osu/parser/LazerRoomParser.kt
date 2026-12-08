@@ -86,8 +86,8 @@ class LazerRoomParser(private val parserVersion: Short) {
             LazerPlaylistItemDto(id, roomId, item["beatmap_id"].requireLong(), item["ruleset_id"].requireInt(), item["owner_id"].requireLong(),
                 item["playlist_order"].intOrNull, item["freestyle"].requireBoolean(), item["expired"].requireBoolean(),
                 delta(item["created_at"].requireString()), item["played_at"].contentOrNull?.let(::delta),
-                details["started_at"].contentOrNull?.let(::delta), details["room_type"].requireString(), details["slots"].jsonObject,
-                details["teams"].takeUnless { it.isNull }?.element)
+                details["started_at"].contentOrNull?.let(::delta), details["room_type"].requireString(), details.opt("slots")?.jsonObject,
+                details.opt("teams")?.takeUnless { it.isNull }?.element)
         }
         val itemIds = items.map { it.id }.toSet()
         require(itemIds.size == items.size && events.all { it.playlistItemId == null || it.playlistItemId in itemIds }) { "Missing or duplicate playlist item in page" }

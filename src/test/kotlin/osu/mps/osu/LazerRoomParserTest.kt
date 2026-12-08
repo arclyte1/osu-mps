@@ -7,11 +7,38 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LazerRoomParserTest {
     private val body = checkNotNull(javaClass.getResource("/osu/lazer-room-events.json")).readText()
     private val parser = LazerRoomParser(1)
+
+    @Test
+    fun `historical details may omit slots and teams while other fields stay strict`() {
+        val root = Json.parseToJsonElement(body).jsonObject
+        val item = root.getValue("playlist_items").jsonArray.first().jsonObject
+        val details = item.getValue("details").jsonObject
+        fun withDetails(value: JsonObject): String {
+            val updatedItem = JsonObject(item + ("details" to value))
+            return JsonObject(root + ("playlist_items" to JsonArray(listOf(updatedItem)))).toString()
+        }
+        for (missing in listOf(setOf("slots"), setOf("teams"), setOf("slots", "teams"))) {
+            val response = withDetails(JsonObject(details - missing))
+            val result = GetRoomEventsResponseSchemaValidator.validate(response)
+            assertTrue(result.isValid && result.warnings.isEmpty(), (result.errors + result.warnings).toString())
+            val parsed = parser.parse(response, 100, 0).items.single()
+            if ("slots" in missing) assertNull(parsed.slots)
+            if ("teams" in missing) assertNull(parsed.teams)
+        }
+        for ((key, invalid) in listOf("slots" to JsonPrimitive(1), "teams" to JsonPrimitive("red"))) {
+            assertFalse(GetRoomEventsResponseSchemaValidator.validate(withDetails(JsonObject(details + (key to invalid)))).isValid)
+        }
+        assertFalse(GetRoomEventsResponseSchemaValidator.validate(withDetails(JsonObject(details - "room_type"))).isValid)
+        val unknown = withDetails(JsonObject(details + ("unknown_field" to JsonPrimitive(true))))
+        val result = GetRoomEventsResponseSchemaValidator.validate(unknown)
+        assertTrue(!result.isValid || result.warnings.isNotEmpty())
+    }
 
     @Test
     fun `discarded score fields and rank remain strictly validated`() {

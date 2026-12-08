@@ -157,7 +157,7 @@
     },
     "details": {
       "type": "object",
-      "required": ["slots", "teams", "room_type", "started_at"],
+      "required": ["room_type", "started_at"],
       "additionalProperties": false,
       "properties": {
         "slots": {
