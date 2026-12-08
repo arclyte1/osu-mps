@@ -21,6 +21,9 @@ object AppConfig {
 
     fun endMatchId(): Int? = envInt("END_MATCH_ID")
 
+    fun startRoomId(): Long =
+        env("START_ROOM_ID")?.toLongOrNull()?.takeIf { it > 0 } ?: missing("START_ROOM_ID")
+
     fun osuApiRateLimit(): Int = envInt("OSU_API_RATE_LIMIT") ?: 60
 
     private fun env(vararg keys: String): String? {

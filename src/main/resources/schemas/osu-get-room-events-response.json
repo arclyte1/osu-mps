@@ -1,0 +1,506 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mps.local/schemas/osu-get-room-events-response.json",
+  "type": "object",
+  "required": [
+    "room",
+    "events",
+    "playlist_items",
+    "users",
+    "beatmaps",
+    "beatmapsets",
+    "first_event_id",
+    "last_event_id",
+    "current_playlist_item_id"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "room": { "$ref": "#/$defs/room" },
+    "events": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "playlist_items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
+    },
+    "users": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/user" }
+    },
+    "beatmaps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/beatmap" }
+    },
+    "beatmapsets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/beatmapset" }
+    },
+    "first_event_id": { "type": "integer" },
+    "last_event_id": { "type": "integer" },
+    "current_playlist_item_id": { "type": ["integer", "null"] }
+  },
+  "$defs": {
+    "room": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "description",
+        "category",
+        "status",
+        "type",
+        "user_id",
+        "starts_at",
+        "ends_at",
+        "max_attempts",
+        "max_participants",
+        "participant_count",
+        "channel_id",
+        "active",
+        "has_password",
+        "queue_mode",
+        "auto_skip",
+        "pinned"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "name": { "type": "string" },
+        "description": { "type": ["string", "null"] },
+        "category": { "type": "string", "enum": ["normal", "spotlight", "featured_artist", "daily_challenge"] },
+        "status": { "type": "string", "enum": ["idle", "playing"] },
+        "type": { "type": "string", "enum": ["head_to_head", "team_versus", "matchmaking", "ranked_play"] },
+        "user_id": { "type": "integer" },
+        "starts_at": { "type": "string" },
+        "ends_at": { "type": ["string", "null"] },
+        "max_attempts": { "type": ["integer", "null"] },
+        "max_participants": { "type": ["integer", "null"] },
+        "participant_count": { "type": "integer" },
+        "channel_id": { "type": ["integer", "null"] },
+        "active": { "type": "boolean" },
+        "has_password": { "type": "boolean" },
+        "queue_mode": { "type": "string", "enum": ["host_only", "all_players", "all_players_round_robin"] },
+        "auto_skip": { "type": "boolean" },
+        "pinned": { "type": "boolean" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["created_at", "event_type", "id", "playlist_item_id", "user_id"],
+      "additionalProperties": false,
+      "properties": {
+        "created_at": { "type": "string" },
+        "event_type": {
+          "type": "string",
+          "enum": [
+            "game_started",
+            "game_aborted",
+            "game_completed",
+            "host_changed",
+            "player_joined",
+            "player_kicked",
+            "player_left",
+            "room_created",
+            "room_disbanded"
+          ]
+        },
+        "id": { "type": "integer" },
+        "playlist_item_id": { "type": ["integer", "null"] },
+        "user_id": { "type": ["integer", "null"] }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "id",
+        "room_id",
+        "beatmap_id",
+        "created_at",
+        "ruleset_id",
+        "allowed_mods",
+        "required_mods",
+        "freestyle",
+        "expired",
+        "owner_id",
+        "playlist_order",
+        "played_at",
+        "details",
+        "scores"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "room_id": { "type": "integer" },
+        "beatmap_id": { "type": "integer" },
+        "created_at": { "type": "string" },
+        "ruleset_id": { "type": "integer" },
+        "allowed_mods": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mod" }
+        },
+        "required_mods": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mod" }
+        },
+        "freestyle": { "type": "boolean" },
+        "expired": { "type": "boolean" },
+        "owner_id": { "type": "integer" },
+        "playlist_order": { "type": ["integer", "null"] },
+        "played_at": { "type": ["string", "null"] },
+        "details": { "$ref": "#/$defs/details" },
+        "scores": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/score" }
+        }
+      }
+    },
+    "details": {
+      "type": "object",
+      "required": ["slots", "teams", "room_type", "started_at"],
+      "additionalProperties": false,
+      "properties": {
+        "slots": {
+          "type": ["object", "null"],
+          "patternProperties": {
+            "^[0-9]+$": { "type": "integer" }
+          },
+          "additionalProperties": false
+        },
+        "teams": {
+          "type": ["object", "null", "array"],
+          "maxItems": 0,
+          "patternProperties": {
+            "^[0-9]+$": { "type": "string", "enum": ["red", "blue"] }
+          },
+          "additionalProperties": false
+        },
+        "room_type": { "type": "string", "enum": ["head_to_head", "team_versus", "matchmaking", "ranked_play"] },
+        "started_at": { "type": "string" }
+      }
+    },
+    "mod": {
+      "type": "object",
+      "required": ["acronym"],
+      "additionalProperties": false,
+      "properties": {
+        "acronym": { "type": "string" },
+        "settings": { "$ref": "#/$defs/settings" }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "speed_change": { "type": "number" },
+        "minimum_accuracy": { "type": "number" },
+        "scroll_speed": { "type": "number" },
+        "fail_on_slider_tail": { "type": "boolean" },
+        "inverse_muting": { "type": "boolean" },
+        "classic_note_lock": { "type": "boolean" },
+        "enable_metronome": { "type": "boolean" },
+        "reflection": { "type": ["string", "integer"] },
+        "accuracy_judge_mode": { "type": ["string", "integer"] },
+        "follow_delay": { "type": "number" },
+        "show_approach_circles": { "type": "boolean" },
+        "hard_rock_offsets": { "type": "boolean" },
+        "require_perfect_hits": { "type": "boolean" },
+        "repulsion_strength": { "type": "number" },
+        "perfect_timing": { "type": "boolean" },
+        "max_depth": { "type": "number" },
+        "restart": { "type": "boolean" },
+        "extended_limits": { "type": "boolean" },
+        "overall_difficulty": { "type": "number" },
+        "approach_rate": { "type": "number" },
+        "circle_size": { "type": "number" },
+        "retries": { "type": "integer" },
+        "seed": { "type": "integer" },
+        "attraction_strength": { "type": "number" },
+        "coverage": { "type": "number" },
+        "spin_speed": { "type": "number" },
+        "only_fade_approach_circles": { "type": "boolean" },
+        "hidden_combo_count": { "type": "integer" },
+        "fade_hit_circle_early": { "type": "boolean" },
+        "always_play_tail_sample": { "type": "boolean" },
+        "no_slider_head_accuracy": { "type": "boolean" },
+        "size_multiplier": { "type": "number" },
+        "strength": { "type": "number" },
+        "scale": { "type": "number" },
+        "style": { "type": ["string", "integer"] },
+        "mute_combo_count": { "type": "integer" },
+        "combo_based_size": { "type": "boolean" },
+        "angle_sharpness": { "type": "number" },
+        "classic_health": { "type": "boolean" },
+        "affects_hit_sounds": { "type": "boolean" },
+        "max_cursor_size": { "type": "number" },
+        "max_size_combo_count": { "type": "integer" },
+        "start_scale": { "type": "number" },
+        "drain_rate": { "type": "number" },
+        "direction": { "type": ["string", "integer"] },
+        "final_rate": { "type": "number" },
+        "initial_rate": { "type": "number" },
+        "adjust_pitch": { "type": "boolean" }
+      }
+    },
+    "statistics": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "integer" },
+        "meh": { "type": "integer" },
+        "miss": { "type": "integer" },
+        "great": { "type": "integer" },
+        "ignore_hit": { "type": "integer" },
+        "ignore_miss": { "type": "integer" },
+        "large_bonus": { "type": "integer" },
+        "small_bonus": { "type": "integer" },
+        "large_tick_hit": { "type": "integer" },
+        "slider_tail_hit": { "type": "integer" },
+        "large_tick_miss": { "type": "integer" },
+        "good": { "type": "integer" },
+        "perfect": { "type": "integer" },
+        "combo_break": { "type": "integer" },
+        "small_tick_hit": { "type": "integer" },
+        "small_tick_miss": { "type": "integer" }
+      }
+    },
+    "score": {
+      "type": "object",
+      "required": [
+        "playlist_item_id",
+        "room_id",
+        "solo_score_id",
+        "classic_total_score",
+        "preserve",
+        "processed",
+        "ranked",
+        "maximum_statistics",
+        "mods",
+        "statistics",
+        "beatmap_id",
+        "best_id",
+        "id",
+        "rank",
+        "type",
+        "user_id",
+        "accuracy",
+        "build_id",
+        "ended_at",
+        "has_replay",
+        "is_perfect_combo",
+        "legacy_perfect",
+        "legacy_score_id",
+        "legacy_total_score",
+        "max_combo",
+        "passed",
+        "pp",
+        "ruleset_id",
+        "started_at",
+        "total_score",
+        "replay",
+        "current_user_attributes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "playlist_item_id": { "type": "integer" },
+        "room_id": { "type": "integer" },
+        "solo_score_id": { "type": "integer" },
+        "classic_total_score": { "type": ["integer", "null"], "minimum": -9223372036854775808, "maximum": 9223372036854775807 },
+        "preserve": { "type": "boolean" },
+        "processed": { "type": "boolean" },
+        "ranked": { "type": "boolean" },
+        "maximum_statistics": { "$ref": "#/$defs/statistics" },
+        "mods": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/mod" }
+        },
+        "statistics": { "$ref": "#/$defs/statistics" },
+        "total_score_without_mods": { "type": "integer" },
+        "beatmap_id": { "type": "integer" },
+        "best_id": { "type": "null" },
+        "id": { "type": "integer" },
+        "rank": { "type": "string", "enum": ["XH", "X", "SH", "S", "A", "B", "C", "D", "F"] },
+        "type": { "type": "string", "const": "solo_score" },
+        "user_id": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "build_id": { "type": ["integer", "null"] },
+        "ended_at": { "type": ["string", "null"] },
+        "has_replay": { "type": "boolean" },
+        "is_perfect_combo": { "type": "boolean" },
+        "legacy_perfect": { "type": "boolean" },
+        "legacy_score_id": { "type": "null" },
+        "legacy_total_score": { "type": "integer", "const": 0 },
+        "max_combo": { "type": "integer", "minimum": -2147483648, "maximum": 2147483647 },
+        "passed": { "type": "boolean" },
+        "pp": { "type": ["number", "null"] },
+        "ruleset_id": { "type": "integer" },
+        "started_at": { "type": ["string", "null"] },
+        "total_score": { "type": "integer" },
+        "replay": { "type": "boolean" },
+        "current_user_attributes": { "$ref": "#/$defs/currentUserAttributes" }
+      }
+    },
+    "currentUserAttributes": {
+      "type": "object",
+      "required": ["pin"],
+      "additionalProperties": false,
+      "properties": {
+        "pin": { "type": "null" }
+      }
+    },
+    "user": {
+      "type": "object",
+      "required": [
+        "id",
+        "username",
+        "country_code",
+        "avatar_url",
+        "default_group",
+        "is_active",
+        "is_bot",
+        "is_deleted",
+        "is_online",
+        "is_supporter",
+        "last_visit",
+        "pm_friends_only",
+        "profile_colour",
+        "profile_hue",
+        "country"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "username": { "type": ["string", "null"] },
+        "country_code": { "type": ["string", "null"] },
+        "avatar_url": { "type": ["string", "null"] },
+        "default_group": { "type": ["string", "null"] },
+        "is_active": { "type": "boolean" },
+        "is_bot": { "type": "boolean" },
+        "is_deleted": { "type": "boolean" },
+        "is_online": { "type": "boolean" },
+        "is_supporter": { "type": "boolean" },
+        "last_visit": { "type": ["string", "null"] },
+        "pm_friends_only": { "type": "boolean" },
+        "profile_colour": { "type": ["string", "null"] },
+        "profile_hue": { "type": ["integer", "null"] },
+        "country": {
+          "type": ["object", "null"],
+          "required": ["code", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "code": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "beatmap": {
+      "type": "object",
+      "required": [
+        "beatmapset_id",
+        "difficulty_rating",
+        "id",
+        "mode",
+        "status",
+        "total_length",
+        "user_id",
+        "version",
+        "lazer_only"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "beatmapset_id": { "type": "integer" },
+        "difficulty_rating": { "type": "number" },
+        "id": { "type": "integer" },
+        "lazer_only": { "type": "boolean" },
+        "mode": { "$ref": "#/$defs/gameMode" },
+        "status": { "type": "string" },
+        "total_length": { "type": "integer" },
+        "user_id": { "type": "integer" },
+        "version": { "type": "string" }
+      }
+    },
+    "beatmapset": {
+      "type": "object",
+      "required": [
+        "id",
+        "artist",
+        "artist_unicode",
+        "title",
+        "title_unicode",
+        "user_id",
+        "creator",
+        "genre_id",
+        "language_id",
+        "anime_cover",
+        "offset",
+        "covers",
+        "favourite_count",
+        "hype",
+        "nsfw",
+        "play_count",
+        "preview_url",
+        "source",
+        "spotlight",
+        "status",
+        "track_id",
+        "video"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "artist": { "type": ["string", "null"] },
+        "artist_unicode": { "type": ["string", "null"] },
+        "title": { "type": ["string", "null"] },
+        "title_unicode": { "type": ["string", "null"] },
+        "user_id": { "type": ["integer", "null"] },
+        "creator": { "type": ["string", "null"] },
+        "genre_id": { "type": ["integer", "null"] },
+        "language_id": { "type": ["integer", "null"] },
+        "anime_cover": { "type": "boolean" },
+        "offset": { "type": "integer" },
+        "covers": {
+          "type": "object",
+          "required": ["cover", "cover@2x", "card", "card@2x", "list", "list@2x", "slimcover", "slimcover@2x"],
+          "additionalProperties": false,
+          "properties": {
+            "cover": { "type": "string" },
+            "cover@2x": { "type": "string" },
+            "card": { "type": "string" },
+            "card@2x": { "type": "string" },
+            "list": { "type": "string" },
+            "list@2x": { "type": "string" },
+            "slimcover": { "type": "string" },
+            "slimcover@2x": { "type": "string" }
+          }
+        },
+        "favourite_count": { "type": "integer" },
+        "hype": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["current", "required"],
+              "additionalProperties": false,
+              "properties": {
+                "current": { "type": "integer" },
+                "required": { "type": "integer" }
+              }
+            }
+          ]
+        },
+        "nsfw": { "type": "boolean" },
+        "play_count": { "type": "integer" },
+        "preview_url": { "type": ["string", "null"] },
+        "source": { "type": "string" },
+        "spotlight": { "type": "boolean" },
+        "status": { "type": "string" },
+        "track_id": { "type": ["integer", "null"] },
+        "video": { "type": "boolean" }
+      }
+    },
+    "gameMode": { "type": "string", "enum": ["osu", "fruits", "mania", "taiko"] }
+  }
+}

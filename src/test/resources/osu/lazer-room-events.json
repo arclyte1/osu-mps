@@ -1,0 +1,175 @@
+{
+  "room": {
+    "id": 100,
+    "name": "test room",
+    "description": null,
+    "category": "normal",
+    "status": "idle",
+    "type": "head_to_head",
+    "user_id": 1,
+    "starts_at": "2026-11-29T15:19:43Z",
+    "ends_at": "2026-11-29T18:13:02Z",
+    "max_attempts": null,
+    "max_participants": null,
+    "participant_count": 12,
+    "channel_id": null,
+    "active": false,
+    "has_password": false,
+    "queue_mode": "all_players_round_robin",
+    "auto_skip": true,
+    "pinned": false
+  },
+  "events": [
+    {
+      "created_at": "2026-11-29T17:24:34Z",
+      "event_type": "game_started",
+      "id": 10,
+      "playlist_item_id": 1001,
+      "user_id": null
+    }
+  ],
+  "playlist_items": [
+    {
+      "id": 1001,
+      "room_id": 100,
+      "beatmap_id": 6018278,
+      "created_at": "2026-11-29T17:12:36Z",
+      "ruleset_id": 0,
+      "allowed_mods": [],
+      "required_mods": [
+        {
+          "acronym": "DT",
+          "settings": {
+            "speed_change": 1.2
+          }
+        }
+      ],
+      "freestyle": true,
+      "expired": true,
+      "owner_id": 1,
+      "playlist_order": 0,
+      "played_at": "2026-11-29T17:28:59Z",
+      "details": {
+        "slots": null,
+        "teams": null,
+        "room_type": "head_to_head",
+        "started_at": "2026-11-29T17:24:34Z"
+      },
+      "scores": [
+        {
+          "playlist_item_id": 1001,
+          "room_id": 100,
+          "solo_score_id": 9000000001,
+          "classic_total_score": 17860761,
+          "preserve": true,
+          "processed": true,
+          "ranked": false,
+          "maximum_statistics": {
+            "great": 1280,
+            "ignore_hit": 706,
+            "large_tick_hit": 22,
+            "slider_tail_hit": 706
+          },
+          "mods": [
+            {
+              "acronym": "DT",
+              "settings": {
+                "speed_change": 1.2
+              }
+            }
+          ],
+          "statistics": {
+            "ok": 140,
+            "meh": 13,
+            "miss": 95,
+            "great": 1032,
+            "ignore_hit": 699,
+            "ignore_miss": 48,
+            "large_tick_hit": 22,
+            "slider_tail_hit": 665
+          },
+          "total_score_without_mods": 308761,
+          "beatmap_id": 6018278,
+          "best_id": null,
+          "id": 9000000001,
+          "rank": "B",
+          "type": "solo_score",
+          "user_id": 1,
+          "accuracy": 0.865664,
+          "build_id": 9034,
+          "ended_at": "2026-11-29T17:28:59Z",
+          "has_replay": false,
+          "is_perfect_combo": false,
+          "legacy_perfect": false,
+          "legacy_score_id": null,
+          "legacy_total_score": 0,
+          "max_combo": 146,
+          "passed": true,
+          "pp": null,
+          "ruleset_id": 0,
+          "started_at": "2026-11-29T17:24:35Z",
+          "total_score": 334079,
+          "replay": false,
+          "current_user_attributes": {
+            "pin": null
+          }
+        }
+      ]
+    }
+  ],
+  "users": [],
+  "beatmaps": [
+    {
+      "beatmapset_id": 2654516,
+      "difficulty_rating": 6.15219,
+      "id": 6018278,
+      "lazer_only": false,
+      "mode": "osu",
+      "status": "pending",
+      "total_length": 314,
+      "user_id": 8688812,
+      "version": "Mircela's Miracle Extra"
+    }
+  ],
+  "beatmapsets": [
+    {
+      "anime_cover": false,
+      "artist": "F A K E S",
+      "artist_unicode": "F Λ K E S",
+      "covers": {
+        "cover": "https://assets.ppy.sh/beatmaps/2654516/covers/cover.jpg?1795394285",
+        "cover@2x": "https://assets.ppy.sh/beatmaps/2654516/covers/cover@2x.jpg?1795394285",
+        "card": "https://assets.ppy.sh/beatmaps/2654516/covers/card.jpg?1795394285",
+        "card@2x": "https://assets.ppy.sh/beatmaps/2654516/covers/card@2x.jpg?1795394285",
+        "list": "https://assets.ppy.sh/beatmaps/2654516/covers/list.jpg?1795394285",
+        "list@2x": "https://assets.ppy.sh/beatmaps/2654516/covers/list@2x.jpg?1795394285",
+        "slimcover": "https://assets.ppy.sh/beatmaps/2654516/covers/slimcover.jpg?1795394285",
+        "slimcover@2x": "https://assets.ppy.sh/beatmaps/2654516/covers/slimcover@2x.jpg?1795394285"
+      },
+      "creator": "DeviousPanda",
+      "favourite_count": 1039,
+      "genre_id": 5,
+      "hype": {
+        "current": 154,
+        "required": 5
+      },
+      "id": 2654516,
+      "language_id": 2,
+      "nsfw": false,
+      "offset": 0,
+      "play_count": 33777,
+      "preview_url": "https://b.ppy.sh/preview/2654516.mp3",
+      "source": "osu! World Cup 2026",
+      "spotlight": false,
+      "status": "pending",
+      "title": "Killing Time",
+      "title_unicode": "Killing Time",
+      "track_id": 12647,
+      "user_id": 4966334,
+      "video": true
+    }
+  ],
+  "first_event_id": 10,
+  "last_event_id": 10,
+  "current_playlist_item_id": null
+}

@@ -6,7 +6,7 @@ import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.javatime.timestamp
 import org.postgresql.util.PGobject
 import osu.mps.data.BeatmapTable.id
-import osu.mps.data.GameTable.beatmapId
+import osu.mps.data.StableGameTable.beatmapId
 
 private class PgDbEnum(enumTypeName: String, dbValue: String) : PGobject() {
     init {
@@ -19,7 +19,7 @@ private interface DbEnumValue {
     val dbValue: String
 }
 
-enum class EventType(override val dbValue: String) : DbEnumValue {
+enum class StableEventType(override val dbValue: String) : DbEnumValue {
     MATCH_CREATED("match-created"),
     MATCH_DISBANDED("match-disbanded"),
     PLAYER_JOINED("player-joined"),
@@ -29,8 +29,8 @@ enum class EventType(override val dbValue: String) : DbEnumValue {
     UNKNOWN("unknown");
 
     companion object {
-        fun dbValueOf(dbValue: String): EventType? {
-            return EventType.entries.find { it.dbValue == dbValue }
+        fun dbValueOf(dbValue: String): StableEventType? {
+            return StableEventType.entries.find { it.dbValue == dbValue }
         }
     }
 }
@@ -48,46 +48,46 @@ enum class GameMode(override val dbValue: String) : DbEnumValue {
     }
 }
 
-enum class ScoringType(override val dbValue: String) : DbEnumValue {
+enum class StableScoringType(override val dbValue: String) : DbEnumValue {
     SCORE("score"),
     COMBO("combo"),
     ACCURACY("accuracy"),
     SCOREV2("scorev2");
 
     companion object {
-        fun dbValueOf(dbValue: String): ScoringType? {
-            return ScoringType.entries.find { it.dbValue == dbValue }
+        fun dbValueOf(dbValue: String): StableScoringType? {
+            return StableScoringType.entries.find { it.dbValue == dbValue }
         }
     }
 }
 
-enum class TeamType(override val dbValue: String) : DbEnumValue {
+enum class StableTeamType(override val dbValue: String) : DbEnumValue {
     HEAD_TO_HEAD("head-to-head"),
     TAG_COOP("tag-coop"),
     TEAM_VS("team-vs"),
     TAG_TEAM_VS("tag-team-vs");
 
     companion object {
-        fun dbValueOf(dbValue: String): TeamType? {
-            return TeamType.entries.find { it.dbValue == dbValue }
+        fun dbValueOf(dbValue: String): StableTeamType? {
+            return StableTeamType.entries.find { it.dbValue == dbValue }
         }
     }
 }
 
-enum class MatchParserQueueStatus(override val dbValue: String) : DbEnumValue {
+enum class StableMatchParserQueueStatus(override val dbValue: String) : DbEnumValue {
     UNCHECKED("unchecked"),
     ONGOING("ongoing"),
     ERROR("error"),
 }
 
-enum class MatchTeam(override val dbValue: String) : DbEnumValue {
+enum class StableMatchTeam(override val dbValue: String) : DbEnumValue {
     NONE("none"),
     RED("red"),
     BLUE("blue");
 
     companion object {
-        fun dbValueOf(dbValue: String): MatchTeam? {
-            return MatchTeam.entries.find { it.dbValue == dbValue }
+        fun dbValueOf(dbValue: String): StableMatchTeam? {
+            return StableMatchTeam.entries.find { it.dbValue == dbValue }
         }
     }
 }
@@ -128,8 +128,8 @@ object PgTrgmExtension : RawDdl(
     create = listOf("CREATE EXTENSION IF NOT EXISTS pg_trgm"),
 )
 
-object EventTypeEnumDdl : RawDdl(
-    create = listOf(postgresEnumDdl("eventtype", EventType.entries.map { it.dbValue })),
+object StableEventTypeEnumDdl : RawDdl(
+    create = listOf(postgresEnumDdl("eventtype", StableEventType.entries.map { it.dbValue })),
     drop = listOf("DROP TYPE IF EXISTS eventtype"),
 )
 
@@ -138,32 +138,32 @@ object GameModeEnumDdl : RawDdl(
     drop = listOf("DROP TYPE IF EXISTS gamemode"),
 )
 
-object ScoringTypeEnumDdl : RawDdl(
-    create = listOf(postgresEnumDdl("scoringtype", ScoringType.entries.map { it.dbValue })),
+object StableScoringTypeEnumDdl : RawDdl(
+    create = listOf(postgresEnumDdl("scoringtype", StableScoringType.entries.map { it.dbValue })),
     drop = listOf("DROP TYPE IF EXISTS scoringtype"),
 )
 
-object TeamTypeEnumDdl : RawDdl(
-    create = listOf(postgresEnumDdl("teamtype", TeamType.entries.map { it.dbValue })),
+object StableTeamTypeEnumDdl : RawDdl(
+    create = listOf(postgresEnumDdl("teamtype", StableTeamType.entries.map { it.dbValue })),
     drop = listOf("DROP TYPE IF EXISTS teamtype"),
 )
 
-object MatchParserQueueStatusEnumDdl : RawDdl(
-    create = listOf(postgresEnumDdl("match_parser_queue_status", MatchParserQueueStatus.entries.map { it.dbValue })),
+object StableMatchParserQueueStatusEnumDdl : RawDdl(
+    create = listOf(postgresEnumDdl("match_parser_queue_status", StableMatchParserQueueStatus.entries.map { it.dbValue })),
     drop = listOf("DROP TYPE IF EXISTS match_parser_queue_status"),
 )
 
-object MatchTeamEnumDdl : RawDdl(
-    create = listOf(postgresEnumDdl("matchteam", MatchTeam.entries.map { it.dbValue })),
+object StableMatchTeamEnumDdl : RawDdl(
+    create = listOf(postgresEnumDdl("matchteam", StableMatchTeam.entries.map { it.dbValue })),
     drop = listOf("DROP TYPE IF EXISTS matchteam"),
 )
 
-object MatchNameTrgmIndex : RawDdl(
-    create = listOf("CREATE INDEX IF NOT EXISTS match_name ON match USING gin (name gin_trgm_ops)"),
-    drop = listOf("DROP INDEX IF EXISTS match_name"),
+object StableMatchNameTrgmIndex : RawDdl(
+    create = listOf("CREATE INDEX IF NOT EXISTS stable_match_name ON stable_match USING gin (name gin_trgm_ops)"),
+    drop = listOf("DROP INDEX IF EXISTS stable_match_name"),
 )
 
-object MatchTable : Table("match") {
+object StableMatchTable : Table("stable_match") {
     val id = integer("id")
     val name = text("name").nullable()
     val startTime = timestamp("start_time").nullable()
@@ -173,22 +173,22 @@ object MatchTable : Table("match") {
     override val primaryKey = PrimaryKey(id)
 }
 
-object EventTable : Table("event") {
-    val matchId = integer("match_id").references(MatchTable.id)
+object StableEventTable : Table("stable_event") {
+    val matchId = integer("match_id").references(StableMatchTable.id)
     val id = long("id")
-    val type = pgEnum<EventType>("type", "eventtype")
+    val type = pgEnum<StableEventType>("type", "eventtype")
     val userId = integer("user_id").nullable()
     val deltatime = integer("deltatime")
 
     override val primaryKey = PrimaryKey(matchId, id)
 
     init {
-        index(customIndexName = "event_user_id", isUnique = false, userId)
+        index(customIndexName = "stable_event_user_id", isUnique = false, userId)
     }
 }
 
-object GameTable : Table("game") {
-    val matchId = integer("match_id").references(MatchTable.id)
+object StableGameTable : Table("stable_game") {
+    val matchId = integer("match_id").references(StableMatchTable.id)
     val id = long("id")
     val eventId = long("event_id")
     val startDeltatime = integer("start_deltatime")
@@ -196,17 +196,17 @@ object GameTable : Table("game") {
     val mods = integer("mods")
     val gameMode = pgEnum<GameMode>("game_mode", "gamemode")
     val beatmapId = integer("beatmap_id")
-    val scoringType = pgEnum<ScoringType>("scoring_type", "scoringtype")
-    val teamType = pgEnum<TeamType>("team_type", "teamtype")
+    val scoringType = pgEnum<StableScoringType>("scoring_type", "scoringtype")
+    val teamType = pgEnum<StableTeamType>("team_type", "teamtype")
 
     override val primaryKey = PrimaryKey(matchId, id)
 
     init {
-        index(customIndexName = "game_beatmap_id", isUnique = false, beatmapId)
+        index(customIndexName = "stable_game_beatmap_id", isUnique = false, beatmapId)
     }
 }
 
-object ScoreTable : Table("score") {
+object StableScoreTable : Table("stable_score") {
     val matchId = integer("match_id")
     val gameId = long("game_id")
     val userId = integer("user_id")
@@ -224,27 +224,35 @@ object ScoreTable : Table("score") {
     /** Null means the value is unknown due to outdated data. */
     val matchSlot = short("match_slot").nullable()
     /** Null means the value is unknown due to outdated data. */
-    val matchTeam = pgEnum<MatchTeam>("match_team", "matchteam").nullable()
+    val matchTeam = pgEnum<StableMatchTeam>("match_team", "matchteam").nullable()
     /** Null means the value is unknown due to outdated data. */
     val matchPass = bool("match_pass").nullable()
 
     override val primaryKey = PrimaryKey(matchId, gameId, userId)
 
     init {
-        foreignKey(matchId, gameId, target = GameTable.primaryKey)
-        index(customIndexName = "score_user_id", isUnique = false, userId)
+        foreignKey(matchId, gameId, target = StableGameTable.primaryKey)
+        index(customIndexName = "stable_score_user_id", isUnique = false, userId)
     }
 }
 
-object MatchParserQueueTable : Table("match_parser_queue") {
+object StableMatchParserQueueTable : Table("stable_match_parser_queue") {
     val matchId = integer("match_id")
     val lastChecked = timestamp("last_checked")
-    val matchStatus = pgEnum<MatchParserQueueStatus>("match_status", "match_parser_queue_status")
+    val matchStatus = pgEnum<StableMatchParserQueueStatus>("match_status", "match_parser_queue_status")
     val lastParsedEventId = long("last_parsed_event_id")
     val errorText = text("error_text").nullable()
     val rawJson = text("raw_json").nullable()
 
     override val primaryKey = PrimaryKey(matchId)
+}
+
+/** Next stable match ID to reserve, independent of completed or private matches. */
+object StableMatchScanStateTable : Table("stable_match_scan_state") {
+    val id = integer("id")
+    val nextMatchId = long("next_match_id")
+
+    override val primaryKey = PrimaryKey(id)
 }
 
 object PlayerTable : Table("player") {
@@ -255,6 +263,7 @@ object PlayerTable : Table("player") {
     val defaultGroup = text("default_group").nullable()
     val profileColour = text("profile_colour").nullable()
     val profileHue = integer("profile_hue").nullable()
+    val lastParsedAt = timestamp("last_parsed_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -283,6 +292,7 @@ object BeatmapsetTable : Table("beatmapset") {
     val status = text("status").nullable()
     val trackId = integer("track_id").nullable()
     val video = bool("video").nullable()
+    val lastParsedAt = timestamp("last_parsed_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -297,11 +307,12 @@ object BeatmapTable : Table("beatmap") {
     val totalLength = integer("total_length").nullable()
     val creatorId = integer("creator_id").nullable()
     val lazerOnly = bool("lazer_only")
+    val lastParsedAt = timestamp("last_parsed_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
 
-object MatchTitleChange : Table("match_title_change") {
+object StableMatchTitleChangeTable : Table("stable_match_title_change") {
     val matchId = integer("match_id")
     val eventId = long("event_id")
     val timestamp = timestamp("timestamp")
@@ -310,33 +321,50 @@ object MatchTitleChange : Table("match_title_change") {
     override val primaryKey = PrimaryKey(eventId)
 
     init {
-        index(customIndexName = "match_title_change_match_id", isUnique = false, matchId)
+        index(customIndexName = "stable_match_title_change_match_id", isUnique = false, matchId)
     }
 }
 
 val AllTables = arrayOf(
-    MatchTable,
-    EventTable,
-    GameTable,
-    ScoreTable,
-    MatchParserQueueTable,
+    StableMatchTable,
+    StableEventTable,
+    StableGameTable,
+    StableScoreTable,
+    StableMatchParserQueueTable,
+    StableMatchScanStateTable,
     CountryTable,
     PlayerTable,
     BeatmapsetTable,
     BeatmapTable,
-    MatchTitleChange,
+    StableMatchTitleChangeTable,
+    LazerRoomTable,
+    LazerPlaylistItemTable,
+    LazerRoomEventTable,
+    LazerMaximumStatisticsTable,
+    LazerScoreTable,
+    LazerPlaylistItemModTable,
+    LazerScoreModTable,
+    LazerRoomParserQueueTable,
+    LazerNonRealtimeRoomTable,
+    LazerRoomScanStateTable,
 )
 
 val SchemaPreStatements: List<DdlAware> = listOf(
     PgTrgmExtension,
-    EventTypeEnumDdl,
+    PgUIntExtension,
+    LazerEventTypeEnumDdl,
+    LazerRoomTypeEnumDdl,
+    LazerScoreRankEnumDdl,
+    StableEventTypeEnumDdl,
     GameModeEnumDdl,
-    ScoringTypeEnumDdl,
-    TeamTypeEnumDdl,
-    MatchParserQueueStatusEnumDdl,
-    MatchTeamEnumDdl,
+    StableScoringTypeEnumDdl,
+    StableTeamTypeEnumDdl,
+    StableMatchParserQueueStatusEnumDdl,
+    StableMatchTeamEnumDdl,
 )
 
 val SchemaPostStatements: List<DdlAware> = listOf(
-    MatchNameTrgmIndex,
+    StableMatchNameTrgmIndex,
+    LazerMaximumStatisticsUniqueIndex,
+    LazerRankedScoreBeatmapIndex,
 )

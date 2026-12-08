@@ -2,94 +2,104 @@ package osu.mps.osu.jobs
 
 import io.ktor.util.collections.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import osu.mps.config.AppConfig
-import osu.mps.core.scheduler.SyncScheduler
-import osu.mps.data.MatchParserQueueDto
-import osu.mps.data.MatchParserQueueStatus
-import osu.mps.osu.GetMatchResult
+import osu.mps.data.StableMatchParserQueueDto
+import osu.mps.data.StableMatchParserQueueStatus
+import osu.mps.osu.StableGetMatchResult
 import osu.mps.data.BeatmapRepository
 import osu.mps.data.BeatmapsetRepository
 import osu.mps.data.CountryRepository
-import osu.mps.data.EventRepository
-import osu.mps.data.GameRepository
-import osu.mps.data.MatchParserQueueRepository
-import osu.mps.data.MatchRepository
-import osu.mps.data.MatchTitleChangeRepository
+import osu.mps.data.StableEventRepository
+import osu.mps.data.StableGameRepository
+import osu.mps.data.StableMatchParserQueueRepository
+import osu.mps.data.StableMatchRepository
+import osu.mps.data.StableMatchTitleChangeRepository
 import osu.mps.data.PlayerRepository
-import osu.mps.data.ScoreRepository
+import osu.mps.data.StableScoreRepository
 import osu.mps.osu.OsuApiService
 import java.time.Instant
-import kotlin.math.min
-import kotlin.time.Duration.Companion.minutes
 
-class MatchesSyncScheduler(
-    private val matchRepository: MatchRepository,
-    private val gameRepository: GameRepository,
-    private val scoreRepository: ScoreRepository,
-    private val eventRepository: EventRepository,
+class StableMatchesSyncWorker(
+    private val matchRepository: StableMatchRepository,
+    private val gameRepository: StableGameRepository,
+    private val scoreRepository: StableScoreRepository,
+    private val eventRepository: StableEventRepository,
     private val playerRepository: PlayerRepository,
     private val countryRepository: CountryRepository,
     private val beatmapsetRepository: BeatmapsetRepository,
     private val beatmapRepository: BeatmapRepository,
-    private val matchParserQueueRepository: MatchParserQueueRepository,
-    private val matchTitleChangeRepository: MatchTitleChangeRepository,
+    private val matchParserQueueRepository: StableMatchParserQueueRepository,
+    private val matchTitleChangeRepository: StableMatchTitleChangeRepository,
     private val osuService: OsuApiService,
-) : SyncScheduler(1.minutes) {
+) {
 
     private val logger = LoggerFactory.getLogger(javaClass)
     private val matchIdsInDownloadQueue = ConcurrentSet<Int>()
 
-    override suspend fun runOnce() {
+    val inFlightCount: Int get() = matchIdsInDownloadQueue.size
+
+    suspend fun availableWork(now: Instant): StableAvailableWork {
         val maxMatchIdInDb = maxOf(
             matchRepository.maxId() ?: 0,
             matchParserQueueRepository.maxId() ?: 0,
         )
-        val matchNewDownloadStartId = if (maxMatchIdInDb > 0) maxMatchIdInDb + 1 else AppConfig.startMatchId()
-        val lastMatchId = AppConfig.endMatchId() ?: osuService.getLastMatchId()
+        val matchNewDownloadStartId = nextStableMatchId(matchParserQueueRepository.nextMatchId(), maxMatchIdInDb, AppConfig::startMatchId)
+        val lastMatchId = try {
+            AppConfig.endMatchId() ?: osuService.getLastMatchId()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error("Failed to get stable match upper bound", e)
+            null
+        }
 
-        val matchDownloadTasksInQueue = matchIdsInDownloadQueue.size
-        val newTasksMaxCount = MAX_TASKS_IN_QUEUE - matchDownloadTasksInQueue
+        val before = now.minusSeconds(DOWNLOAD_SAME_MATCH_DELAY_SECONDS)
+        val readyCount = matchParserQueueRepository.readyCount(before, matchIdsInDownloadQueue.toList())
+        val newCount = lastMatchId?.let { (it.toLong() - matchNewDownloadStartId + 1).coerceAtLeast(0) } ?: 0L
+        return StableAvailableWork(matchNewDownloadStartId, lastMatchId, before, readyCount, newCount)
+    }
+
+    fun createTasks(work: StableAvailableWork, newTasksMaxCount: Int): List<LoadMatchTask> {
+        if (newTasksMaxCount <= 0) return emptyList()
+        val matchNewDownloadStartId = work.nextId
+        val lastMatchId = work.upperBound
 
         val mpsToDownload = emptySet<LoadMatchTask>().toMutableSet()
-        val checkAgainMps = matchParserQueueRepository.selectOldestChecked(newTasksMaxCount)
-            .filter { Instant.parse(it.lastChecked).isBefore(Instant.now().minusSeconds(DOWNLOAD_SAME_MATCH_DELAY_SECONDS)) }
-            .filter { it.matchId !in matchIdsInDownloadQueue }
+        val checkAgainMps = matchParserQueueRepository.ready(newTasksMaxCount, work.before, matchIdsInDownloadQueue.toList())
+
+        fun addNewMatches(count: Int) {
+            if (count <= 0 || lastMatchId == null || matchNewDownloadStartId > lastMatchId.toLong()) return
+            val end = minOf(lastMatchId.toLong(), matchNewDownloadStartId + count - 1L)
+            mpsToDownload.addAll((matchNewDownloadStartId.toInt()..end.toInt()).map(LoadMatchTask::New))
+        }
 
         when {
             lastMatchId == null || lastMatchId < matchNewDownloadStartId -> {
                 mpsToDownload.addAll(checkAgainMps.map(LoadMatchTask::Update))
             }
-            lastMatchId - maxMatchIdInDb > MAX_TASKS_IN_QUEUE / 2 -> {
+            lastMatchId.toLong() - matchNewDownloadStartId + 1 > MAX_TASKS_IN_QUEUE / 2 -> {
                 mpsToDownload.addAll(checkAgainMps.take(newTasksMaxCount / 2).map(LoadMatchTask::Update))
                 val added = mpsToDownload.size
-                val matchNewDownloadEndId = min(lastMatchId, matchNewDownloadStartId + newTasksMaxCount - added)
-                mpsToDownload.addAll((matchNewDownloadStartId..matchNewDownloadEndId).map(LoadMatchTask::New))
+                addNewMatches(newTasksMaxCount - added)
             }
             else -> {
-                val matchNewDownloadEndId = min(lastMatchId, matchNewDownloadStartId + newTasksMaxCount)
-                mpsToDownload.addAll((matchNewDownloadStartId..matchNewDownloadEndId).map(LoadMatchTask::New))
+                addNewMatches(newTasksMaxCount)
                 val added = mpsToDownload.size
                 mpsToDownload.addAll(checkAgainMps.take(newTasksMaxCount - added).map(LoadMatchTask::Update))
             }
         }
 
-        // Insert new tasks to queue
+        // Reserve new tasks and the next scan position in one transaction.
         val newTasks = mpsToDownload.filterIsInstance<LoadMatchTask.New>()
-        matchParserQueueRepository.upsert(*newTasks.map { MatchParserQueueDto(
-            matchId = it.matchId,
-            lastChecked = Instant.now().toString(),
-            matchStatus = MatchParserQueueStatus.UNCHECKED,
-            lastParsedEventId = 0
-        ) }.toTypedArray())
+        if (newTasks.isNotEmpty()) {
+            matchParserQueueRepository.reserve(newTasks.minOf { it.matchId }, newTasks.maxOf { it.matchId })
+        }
 
-        // Download
-        mpsToDownload.forEach(::createLoadMatchTask)
+        return mpsToDownload.filter { matchIdsInDownloadQueue.add(it.matchId) }
     }
 
-    private fun createLoadMatchTask(task: LoadMatchTask) = scope.launch {
-        matchIdsInDownloadQueue.add(task.matchId)
+    suspend fun execute(task: LoadMatchTask) {
         try {
             val lastParsedEvent = (task as? LoadMatchTask.Update)?.dto?.lastParsedEventId ?: 0L
             val lastParsedMatchTitle = if (task is LoadMatchTask.Update) {
@@ -98,26 +108,26 @@ class MatchesSyncScheduler(
             val matchResult = osuService.getMatch(task.matchId, lastParsedEvent, lastParsedMatchTitle)
 
             val queueDto = when(task) {
-                is LoadMatchTask.New -> MatchParserQueueDto(
+                is LoadMatchTask.New -> StableMatchParserQueueDto(
                     matchId = task.matchId,
                     lastChecked = Instant.now().toString(),
-                    matchStatus = MatchParserQueueStatus.UNCHECKED,
+                    matchStatus = StableMatchParserQueueStatus.UNCHECKED,
                     lastParsedEventId = 0,
                 )
                 is LoadMatchTask.Update -> task.dto.copy(lastChecked = Instant.now().toString())
             }
 
             when (matchResult) {
-                is GetMatchResult.Failure -> {
+                is StableGetMatchResult.Failure -> {
                     logger.error(matchResult.reason)
                     val updatedQueueDto = queueDto.copy(
-                        matchStatus = MatchParserQueueStatus.ERROR,
+                        matchStatus = StableMatchParserQueueStatus.ERROR,
                         errorText = matchResult.reason,
                         rawJson = matchResult.rawJson,
                     )
                     matchParserQueueRepository.upsert(updatedQueueDto)
                 }
-                is GetMatchResult.Success -> {
+                is StableGetMatchResult.Success -> {
                     matchRepository.upsert(matchResult.match)
                     eventRepository.upsert(*matchResult.events.toTypedArray())
                     gameRepository.upsert(*matchResult.games.toTypedArray())
@@ -136,7 +146,7 @@ class MatchesSyncScheduler(
                         matchParserQueueRepository.remove(task.matchId)
                     } else {
                         val updatedQueueDto = queueDto.copy(
-                            matchStatus = MatchParserQueueStatus.ONGOING,
+                            matchStatus = StableMatchParserQueueStatus.ONGOING,
                             lastParsedEventId = matchResult.lastParsedEventId,
                             errorText = null,
                             rawJson = null,
@@ -144,7 +154,7 @@ class MatchesSyncScheduler(
                         matchParserQueueRepository.upsert(updatedQueueDto)
                     }
                 }
-                GetMatchResult.Private, GetMatchResult.NotFound -> {
+                StableGetMatchResult.Private, StableGetMatchResult.NotFound -> {
                     matchParserQueueRepository.remove(task.matchId)
                 }
             }
@@ -157,9 +167,9 @@ class MatchesSyncScheduler(
         }
     }
 
-    private sealed class LoadMatchTask(open val matchId: Int) {
+    sealed class LoadMatchTask(open val matchId: Int) {
         data class New(override val matchId: Int) : LoadMatchTask(matchId)
-        data class Update(val dto: MatchParserQueueDto) : LoadMatchTask(dto.matchId)
+        data class Update(val dto: StableMatchParserQueueDto) : LoadMatchTask(dto.matchId)
     }
 
     companion object {
@@ -167,3 +177,10 @@ class MatchesSyncScheduler(
         const val DOWNLOAD_SAME_MATCH_DELAY_SECONDS = 300L
     }
 }
+
+data class StableAvailableWork(val nextId: Long, val upperBound: Int?, val before: Instant, val readyCount: Long, val newCount: Long) {
+    val total: Long get() = readyCount + newCount
+}
+
+internal fun nextStableMatchId(savedNextId: Long?, existingMaxId: Int, initialId: () -> Int): Long =
+    savedNextId ?: if (existingMaxId > 0) existingMaxId.toLong() + 1 else initialId().toLong()

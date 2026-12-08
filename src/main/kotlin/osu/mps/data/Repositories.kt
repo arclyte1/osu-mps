@@ -3,86 +3,92 @@ package osu.mps.data
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.notInList
+import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.batchInsert
+import org.jetbrains.exposed.sql.andWhere
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.max
 import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.update
 import org.jetbrains.exposed.sql.transactions.transaction
 import java.sql.Connection
 import java.time.Instant
 
-class MatchRepository(private val parserVersion: Short) {
-    fun upsert(vararg matches: MatchDto): Int = transaction {
-        MatchTable.upsertCount(matches, onUpdateExclude = listOf(MatchTable.parserVersion)) { match ->
-            this[MatchTable.id] = match.id
-            this[MatchTable.parserVersion] = parserVersion
-            this[MatchTable.name] = match.name?.withoutPostgresNul()
-            this[MatchTable.startTime] = match.startTime.toInstantOrNull()
-            this[MatchTable.endTime] = match.endTime.toInstantOrNull()
+class StableMatchRepository(private val parserVersion: Short) {
+    fun upsert(vararg matches: StableMatchDto): Int = transaction {
+        StableMatchTable.upsertCount(matches, onUpdateExclude = listOf(StableMatchTable.parserVersion)) { match ->
+            this[StableMatchTable.id] = match.id
+            this[StableMatchTable.parserVersion] = parserVersion
+            this[StableMatchTable.name] = match.name?.withoutPostgresNul()
+            this[StableMatchTable.startTime] = match.startTime.toInstantOrNull()
+            this[StableMatchTable.endTime] = match.endTime.toInstantOrNull()
         }
     }
 
     fun maxId(): Int? = transaction {
-        val maxId = MatchTable.id.max().alias("max_id")
-        MatchTable.select(maxId).firstOrNull()?.get(maxId)
+        val maxId = StableMatchTable.id.max().alias("max_id")
+        StableMatchTable.select(maxId).firstOrNull()?.get(maxId)
     }
 }
 
-class GameRepository {
-    fun upsert(vararg games: GameDto): Int = transaction {
-        GameTable.upsertCount(games) { game ->
-            this[GameTable.matchId] = game.matchId
-            this[GameTable.id] = game.id
-            this[GameTable.eventId] = game.eventId
-            this[GameTable.startDeltatime] = game.startDeltatime
-            this[GameTable.endDeltatime] = game.endDeltatime
-            this[GameTable.mods] = game.mods
-            this[GameTable.gameMode] = game.gameMode
-            this[GameTable.beatmapId] = game.beatmapId
-            this[GameTable.scoringType] = game.scoringType
-            this[GameTable.teamType] = game.teamType
+class StableGameRepository {
+    fun upsert(vararg games: StableGameDto): Int = transaction {
+        StableGameTable.upsertCount(games) { game ->
+            this[StableGameTable.matchId] = game.matchId
+            this[StableGameTable.id] = game.id
+            this[StableGameTable.eventId] = game.eventId
+            this[StableGameTable.startDeltatime] = game.startDeltatime
+            this[StableGameTable.endDeltatime] = game.endDeltatime
+            this[StableGameTable.mods] = game.mods
+            this[StableGameTable.gameMode] = game.gameMode
+            this[StableGameTable.beatmapId] = game.beatmapId
+            this[StableGameTable.scoringType] = game.scoringType
+            this[StableGameTable.teamType] = game.teamType
         }
     }
 }
 
-class ScoreRepository {
-    fun upsert(vararg scores: ScoreDto): Int = transaction {
-        ScoreTable.upsertCount(scores) { score ->
-            this[ScoreTable.matchId] = score.matchId
-            this[ScoreTable.gameId] = score.gameId
-            this[ScoreTable.userId] = score.userId
-            this[ScoreTable.score] = score.score
-            this[ScoreTable.mods] = score.mods
-            this[ScoreTable.maxCombo] = score.maxCombo
-            this[ScoreTable.count100] = score.count100
-            this[ScoreTable.count300] = score.count300
-            this[ScoreTable.count50] = score.count50
-            this[ScoreTable.countGeki] = score.countGeki
-            this[ScoreTable.countKatu] = score.countKatu
-            this[ScoreTable.countMiss] = score.countMiss
-            this[ScoreTable.passed] = score.passed
-            this[ScoreTable.matchSlot] = score.matchSlot
-            this[ScoreTable.matchTeam] = score.matchTeam
-            this[ScoreTable.matchPass] = score.matchPass
+class StableScoreRepository {
+    fun upsert(vararg scores: StableScoreDto): Int = transaction {
+        StableScoreTable.upsertCount(scores) { score ->
+            this[StableScoreTable.matchId] = score.matchId
+            this[StableScoreTable.gameId] = score.gameId
+            this[StableScoreTable.userId] = score.userId
+            this[StableScoreTable.score] = score.score
+            this[StableScoreTable.mods] = score.mods
+            this[StableScoreTable.maxCombo] = score.maxCombo
+            this[StableScoreTable.count100] = score.count100
+            this[StableScoreTable.count300] = score.count300
+            this[StableScoreTable.count50] = score.count50
+            this[StableScoreTable.countGeki] = score.countGeki
+            this[StableScoreTable.countKatu] = score.countKatu
+            this[StableScoreTable.countMiss] = score.countMiss
+            this[StableScoreTable.passed] = score.passed
+            this[StableScoreTable.matchSlot] = score.matchSlot
+            this[StableScoreTable.matchTeam] = score.matchTeam
+            this[StableScoreTable.matchPass] = score.matchPass
         }
     }
 }
 
-class EventRepository {
-    fun upsert(vararg events: EventDto): Int = transaction {
-        EventTable.upsertCount(events) { event ->
-            this[EventTable.matchId] = event.matchId
-            this[EventTable.id] = event.id
-            this[EventTable.type] = event.type
-            this[EventTable.userId] = event.userId
-            this[EventTable.deltatime] = event.deltatime
+class StableEventRepository {
+    fun upsert(vararg events: StableEventDto): Int = transaction {
+        StableEventTable.upsertCount(events) { event ->
+            this[StableEventTable.matchId] = event.matchId
+            this[StableEventTable.id] = event.id
+            this[StableEventTable.type] = event.type
+            this[StableEventTable.userId] = event.userId
+            this[StableEventTable.deltatime] = event.deltatime
         }
     }
 }
 
 class PlayerRepository {
     fun upsert(vararg players: PlayerDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        val parsedAt = Instant.now()
         players.sortedBy { it.id }.toTypedArray().groupAdjacentBy { player ->
             listOf(player.username != null, player.countryCode != null, player.avatarUrl != null)
         }.sumOf { group ->
@@ -94,6 +100,7 @@ class PlayerRepository {
                 this[PlayerTable.defaultGroup] = player.defaultGroup
                 this[PlayerTable.profileColour] = player.profileColour
                 this[PlayerTable.profileHue] = player.profileHue
+                this[PlayerTable.lastParsedAt] = parsedAt
             }
         }
     }
@@ -116,6 +123,7 @@ class BeatmapsetRepository {
     }
 
     fun upsert(vararg beatmapsets: BeatmapsetDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        val parsedAt = Instant.now()
         beatmapsets.sortedBy { it.id }.toTypedArray().groupAdjacentBy { beatmapset ->
             listOf(beatmapset.artist != null, beatmapset.artistUnicode != null, beatmapset.title != null,
                 beatmapset.titleUnicode != null, beatmapset.creatorId != null, beatmapset.creatorName != null,
@@ -138,6 +146,7 @@ class BeatmapsetRepository {
                 this[BeatmapsetTable.status] = beatmapset.status
                 if (beatmapset.hasTrackId) this[BeatmapsetTable.trackId] = beatmapset.trackId
                 this[BeatmapsetTable.video] = beatmapset.video
+                this[BeatmapsetTable.lastParsedAt] = parsedAt
             }
         }
     }
@@ -145,10 +154,25 @@ class BeatmapsetRepository {
 
 class BeatmapRepository {
     fun upsert(vararg beatmaps: BeatmapDto): Int = transaction(Connection.TRANSACTION_READ_COMMITTED) {
+        val parsedAt = Instant.now()
+        val withStatus = beatmaps.filter { it.status != null }.sortedBy { it.id }
+        if (withStatus.isNotEmpty()) {
+            // Lock in a consistent order so concurrent room updates cannot both act on the same old status.
+            val previousStatuses = BeatmapTable.selectAll().where { BeatmapTable.id inList withStatus.map { it.id } }
+                .orderBy(BeatmapTable.id).forUpdate().associate { it[BeatmapTable.id] to it[BeatmapTable.status] }
+            val changed = withStatus.filter { beatmap ->
+                val oldStatus = previousStatuses[beatmap.id]
+                oldStatus in LEADERBOARD_STATUSES && oldStatus != beatmap.status
+            }.map { it.id.toLong() }.distinct()
+            if (changed.isNotEmpty()) LazerScoreTable.update({
+                (LazerScoreTable.beatmapId inList changed) and (LazerScoreTable.ranked eq true)
+            }) { it[LazerScoreTable.ranked] = false }
+        }
         BeatmapTable.upsertCount(beatmaps.sortedBy { it.id }.toTypedArray()) { beatmap ->
             this[BeatmapTable.id] = beatmap.id
             this[BeatmapTable.beatmapsetId] = beatmap.beatmapsetId
             this[BeatmapTable.lazerOnly] = beatmap.lazerOnly
+            this[BeatmapTable.lastParsedAt] = parsedAt
             beatmap.status?.let { this[BeatmapTable.status] = it }
             beatmap.difficultyRating?.let { this[BeatmapTable.difficultyRating] = it }
             beatmap.version?.let { this[BeatmapTable.version] = it }
@@ -157,70 +181,111 @@ class BeatmapRepository {
             beatmap.creatorId?.let { this[BeatmapTable.creatorId] = it }
         }
     }
+
+    private companion object {
+        val LEADERBOARD_STATUSES = setOf("qualified", "ranked", "loved", "approved")
+    }
 }
 
-class MatchParserQueueRepository {
-    fun upsert(vararg entries: MatchParserQueueDto): Int = transaction {
-        MatchParserQueueTable.upsertCount(entries) { entry ->
-            this[MatchParserQueueTable.matchId] = entry.matchId
-            this[MatchParserQueueTable.lastChecked] = Instant.parse(entry.lastChecked)
-            this[MatchParserQueueTable.matchStatus] = entry.matchStatus
-            this[MatchParserQueueTable.lastParsedEventId] = entry.lastParsedEventId
-            this[MatchParserQueueTable.errorText] = entry.errorText?.withoutPostgresNul()
-            this[MatchParserQueueTable.rawJson] = entry.rawJson?.withoutPostgresNul()
+class StableMatchParserQueueRepository {
+    fun readyCount(before: Instant, excluded: Collection<Int>): Long = transaction {
+        val query = StableMatchParserQueueTable.selectAll().where { StableMatchParserQueueTable.lastChecked less before }
+        if (excluded.isNotEmpty()) query.andWhere { StableMatchParserQueueTable.matchId notInList excluded.toList() }
+        query.count()
+    }
+
+    fun ready(limit: Int, before: Instant, excluded: Collection<Int>): List<StableMatchParserQueueDto> = transaction {
+        if (limit <= 0) return@transaction emptyList()
+        val query = StableMatchParserQueueTable.selectAll().where { StableMatchParserQueueTable.lastChecked less before }
+        if (excluded.isNotEmpty()) query.andWhere { StableMatchParserQueueTable.matchId notInList excluded.toList() }
+        query.orderBy(StableMatchParserQueueTable.lastChecked, SortOrder.ASC).limit(limit).map { row ->
+            StableMatchParserQueueDto(row[StableMatchParserQueueTable.matchId], row[StableMatchParserQueueTable.lastChecked].toString(),
+                row[StableMatchParserQueueTable.matchStatus], row[StableMatchParserQueueTable.lastParsedEventId],
+                row[StableMatchParserQueueTable.errorText], row[StableMatchParserQueueTable.rawJson])
+        }
+    }
+    fun nextMatchId(): Long? = transaction {
+        StableMatchScanStateTable.selectAll().where { StableMatchScanStateTable.id eq 1 }
+            .singleOrNull()?.get(StableMatchScanStateTable.nextMatchId)
+    }
+
+    /** Queue reservations and the scan position must commit together. */
+    fun reserve(start: Int, end: Int) = transaction {
+        if (end < start) return@transaction
+        val checkedAt = Instant.now()
+        StableMatchParserQueueTable.batchInsert(start..end, ignore = true, shouldReturnGeneratedValues = false) { id ->
+            this[StableMatchParserQueueTable.matchId] = id
+            this[StableMatchParserQueueTable.lastChecked] = checkedAt
+            this[StableMatchParserQueueTable.matchStatus] = StableMatchParserQueueStatus.UNCHECKED
+            this[StableMatchParserQueueTable.lastParsedEventId] = 0L
+        }
+        StableMatchScanStateTable.upsertCount(arrayOf(end.toLong() + 1)) { next ->
+            this[StableMatchScanStateTable.id] = 1
+            this[StableMatchScanStateTable.nextMatchId] = next
+        }
+    }
+
+    fun upsert(vararg entries: StableMatchParserQueueDto): Int = transaction {
+        StableMatchParserQueueTable.upsertCount(entries) { entry ->
+            this[StableMatchParserQueueTable.matchId] = entry.matchId
+            this[StableMatchParserQueueTable.lastChecked] = Instant.parse(entry.lastChecked)
+            this[StableMatchParserQueueTable.matchStatus] = entry.matchStatus
+            this[StableMatchParserQueueTable.lastParsedEventId] = entry.lastParsedEventId
+            this[StableMatchParserQueueTable.errorText] = entry.errorText?.withoutPostgresNul()
+            this[StableMatchParserQueueTable.rawJson] = entry.rawJson?.withoutPostgresNul()
         }
     }
 
     fun remove(matchId: Int) = transaction {
-        MatchParserQueueTable.deleteWhere { MatchParserQueueTable.matchId eq matchId }
+        StableMatchParserQueueTable.deleteWhere { StableMatchParserQueueTable.matchId eq matchId }
     }
 
     fun maxId(): Int? = transaction {
-        val maxId = MatchParserQueueTable.matchId.max().alias("max_id")
-        MatchParserQueueTable.select(maxId).firstOrNull()?.get(maxId)
+        val maxId = StableMatchParserQueueTable.matchId.max().alias("max_id")
+        StableMatchParserQueueTable.select(maxId).firstOrNull()?.get(maxId)
     }
 
-    fun selectOldestChecked(limit: Int = 100): List<MatchParserQueueDto> = transaction {
-        MatchParserQueueTable.selectAll()
-            .orderBy(MatchParserQueueTable.lastChecked, SortOrder.ASC)
+    fun selectOldestChecked(limit: Int = 100): List<StableMatchParserQueueDto> = transaction {
+        StableMatchParserQueueTable.selectAll()
+            .orderBy(StableMatchParserQueueTable.lastChecked, SortOrder.ASC)
             .limit(limit)
             .map { row ->
-                MatchParserQueueDto(
-                    matchId = row[MatchParserQueueTable.matchId],
-                    lastChecked = row[MatchParserQueueTable.lastChecked].toString(),
-                    matchStatus = row[MatchParserQueueTable.matchStatus],
-                    lastParsedEventId = row[MatchParserQueueTable.lastParsedEventId],
-                    errorText = row[MatchParserQueueTable.errorText],
-                    rawJson = row[MatchParserQueueTable.rawJson],
+                StableMatchParserQueueDto(
+                    matchId = row[StableMatchParserQueueTable.matchId],
+                    lastChecked = row[StableMatchParserQueueTable.lastChecked].toString(),
+                    matchStatus = row[StableMatchParserQueueTable.matchStatus],
+                    lastParsedEventId = row[StableMatchParserQueueTable.lastParsedEventId],
+                    errorText = row[StableMatchParserQueueTable.errorText],
+                    rawJson = row[StableMatchParserQueueTable.rawJson],
                 )
             }
     }
 }
 
-class MatchTitleChangeRepository {
+class StableMatchTitleChangeRepository {
 
-    fun upsert(vararg entries: MatchTitleChangeDto): Int = transaction {
-        MatchTitleChange.upsertCount(entries) { entry ->
-            this[MatchTitleChange.matchId] = entry.matchId
-            this[MatchTitleChange.eventId] = entry.eventId
-            this[MatchTitleChange.timestamp] = Instant.parse(entry.timestamp)
-            this[MatchTitleChange.title] = entry.title.withoutPostgresNul()
+    fun upsert(vararg entries: StableMatchTitleChangeDto): Int = transaction {
+        StableMatchTitleChangeTable.upsertCount(entries) { entry ->
+            this[StableMatchTitleChangeTable.matchId] = entry.matchId
+            this[StableMatchTitleChangeTable.eventId] = entry.eventId
+            this[StableMatchTitleChangeTable.timestamp] = Instant.parse(entry.timestamp)
+            this[StableMatchTitleChangeTable.title] = entry.title.withoutPostgresNul()
         }
     }
 
     fun getLastMatchTitleChange(matchId: Int) = transaction {
-        MatchTitleChange.selectAll()
-            .where { MatchTitleChange.matchId eq matchId }
-            .orderBy(MatchTitleChange.eventId, SortOrder.DESC)
+        StableMatchTitleChangeTable.selectAll()
+            .where { StableMatchTitleChangeTable.matchId eq matchId }
+            .orderBy(StableMatchTitleChangeTable.eventId, SortOrder.DESC)
             .limit(1)
             .firstOrNull()
             ?.toMatchTitleChange()
     }
 
-    private fun ResultRow.toMatchTitleChange(): MatchTitleChangeDto = MatchTitleChangeDto(
-        matchId = this[MatchTitleChange.matchId],
-        eventId = this[MatchTitleChange.eventId],
-        timestamp = this[MatchTitleChange.timestamp].toString(),
-        title = this[MatchTitleChange.title],
+    private fun ResultRow.toMatchTitleChange(): StableMatchTitleChangeDto = StableMatchTitleChangeDto(
+        matchId = this[StableMatchTitleChangeTable.matchId],
+        eventId = this[StableMatchTitleChangeTable.eventId],
+        timestamp = this[StableMatchTitleChangeTable.timestamp].toString(),
+        title = this[StableMatchTitleChangeTable.title],
     )
 }

@@ -6,10 +6,82 @@ object DatabaseMigrations {
 
     // Each migration must be safe to run again when the application starts.
     fun run() {
+        renameStableTables()
         addMatchParserVersion()
         allowUnknownScoreDetails()
         addBeatmapLazerOnly()
         addBeatmapsetAndPlayerFields()
+        addMetadataParsedAt()
+        allowUnplayedLazerPlaylistItems()
+    }
+
+    private fun addMetadataParsedAt() {
+        TransactionManager.current().exec(
+            """
+            DO $$ BEGIN
+                IF to_regclass('public.player') IS NOT NULL THEN
+                    ALTER TABLE public.player ADD COLUMN IF NOT EXISTS last_parsed_at TIMESTAMP;
+                END IF;
+                IF to_regclass('public.beatmap') IS NOT NULL THEN
+                    ALTER TABLE public.beatmap ADD COLUMN IF NOT EXISTS last_parsed_at TIMESTAMP;
+                END IF;
+                IF to_regclass('public.beatmapset') IS NOT NULL THEN
+                    ALTER TABLE public.beatmapset ADD COLUMN IF NOT EXISTS last_parsed_at TIMESTAMP;
+                END IF;
+            END $$;
+            """.trimIndent()
+        )
+    }
+
+    private fun renameStableTables() {
+        TransactionManager.current().exec(
+            """
+            DO $$
+            DECLARE
+                old_name text;
+                new_name text;
+            BEGIN
+                FOREACH old_name IN ARRAY ARRAY[
+                    'match', 'event', 'game', 'score', 'match_parser_queue', 'match_scan_state', 'match_title_change'
+                ] LOOP
+                    new_name := 'stable_' || old_name;
+                    IF to_regclass('public.' || old_name) IS NOT NULL THEN
+                        IF to_regclass('public.' || new_name) IS NOT NULL THEN
+                            RAISE EXCEPTION 'Cannot rename %: public.% already exists', old_name, new_name;
+                        END IF;
+                        EXECUTE format('ALTER TABLE public.%I RENAME TO %I', old_name, new_name);
+                    END IF;
+                END LOOP;
+
+                FOREACH old_name IN ARRAY ARRAY[
+                    'match_name', 'event_user_id', 'game_beatmap_id', 'score_user_id', 'match_title_change_match_id'
+                ] LOOP
+                    new_name := 'stable_' || old_name;
+                    IF to_regclass('public.' || old_name) IS NOT NULL THEN
+                        IF to_regclass('public.' || new_name) IS NOT NULL THEN
+                            RAISE EXCEPTION 'Cannot rename index %: public.% already exists', old_name, new_name;
+                        END IF;
+                        EXECUTE format('ALTER INDEX public.%I RENAME TO %I', old_name, new_name);
+                    END IF;
+                END LOOP;
+            END $$;
+            """.trimIndent()
+        )
+    }
+
+    private fun allowUnplayedLazerPlaylistItems() {
+        TransactionManager.current().exec(
+            """
+            DO $$ BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('public.lazer_playlist_item')
+                    AND attname = 'room_type' AND NOT attisdropped AND attnotnull
+                ) THEN
+                    ALTER TABLE public.lazer_playlist_item ALTER COLUMN room_type DROP NOT NULL;
+                END IF;
+            END $$;
+            """.trimIndent()
+        )
     }
 
     private fun addBeatmapsetAndPlayerFields() {
@@ -63,21 +135,21 @@ object DatabaseMigrations {
         TransactionManager.current().exec(
             """
             DO $$ BEGIN
-                IF to_regclass('public.match') IS NOT NULL THEN
+                IF to_regclass('public.stable_match') IS NOT NULL THEN
                     IF NOT EXISTS (
                         SELECT 1 FROM pg_attribute
-                        WHERE attrelid = 'public.match'::regclass
+                        WHERE attrelid = 'public.stable_match'::regclass
                           AND attname = 'parser_version' AND NOT attisdropped
                     ) THEN
-                        ALTER TABLE public.match ADD COLUMN parser_version SMALLINT NOT NULL DEFAULT 3;
-                        ALTER TABLE public.match ALTER COLUMN parser_version DROP DEFAULT;
+                        ALTER TABLE public.stable_match ADD COLUMN parser_version SMALLINT NOT NULL DEFAULT 3;
+                        ALTER TABLE public.stable_match ALTER COLUMN parser_version DROP DEFAULT;
                     ELSIF EXISTS (
                         SELECT 1 FROM pg_attribute
-                        WHERE attrelid = 'public.match'::regclass
+                        WHERE attrelid = 'public.stable_match'::regclass
                           AND attname = 'parser_version' AND NOT attisdropped AND NOT attnotnull
                     ) THEN
-                        UPDATE public.match SET parser_version = 3 WHERE parser_version IS NULL;
-                        ALTER TABLE public.match ALTER COLUMN parser_version SET NOT NULL;
+                        UPDATE public.stable_match SET parser_version = 3 WHERE parser_version IS NULL;
+                        ALTER TABLE public.stable_match ALTER COLUMN parser_version SET NOT NULL;
                     END IF;
                 END IF;
             END $$;
@@ -92,14 +164,14 @@ object DatabaseMigrations {
             DECLARE
                 column_name text;
             BEGIN
-                IF to_regclass('public.score') IS NOT NULL THEN
+                IF to_regclass('public.stable_score') IS NOT NULL THEN
                     FOREACH column_name IN ARRAY ARRAY['mods', 'match_slot', 'match_team', 'match_pass'] LOOP
                         IF EXISTS (
                             SELECT 1 FROM pg_attribute
-                            WHERE attrelid = 'public.score'::regclass
+                            WHERE attrelid = 'public.stable_score'::regclass
                               AND attname = column_name AND NOT attisdropped AND attnotnull
                         ) THEN
-                            EXECUTE format('ALTER TABLE public.score ALTER COLUMN %I DROP NOT NULL', column_name);
+                            EXECUTE format('ALTER TABLE public.stable_score ALTER COLUMN %I DROP NOT NULL', column_name);
                         END IF;
                     END LOOP;
                 END IF;

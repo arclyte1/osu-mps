@@ -15,6 +15,7 @@ services:
       DATABASE_USER: ${POSTGRES_USER}
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       START_MATCH_ID: ${START_MATCH_ID}
+      START_ROOM_ID: ${START_ROOM_ID}
     ports:
       - "8001:8080"
     depends_on:
@@ -23,7 +24,10 @@ services:
     restart: unless-stopped
 
   db:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    image: osu-mps-postgres:16-uint
     container_name: db
     env_file:
       - .env

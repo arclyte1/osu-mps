@@ -7,9 +7,9 @@ import com.networknt.schema.JsonSchemaFactory
 import com.networknt.schema.SpecVersion
 import com.networknt.schema.ValidationMessage
 import org.slf4j.LoggerFactory
-import osu.mps.osu.GetMatchResponseSchemaValidator
-import osu.mps.osu.GetMatchResponseSchemaValidator.logger
-import osu.mps.osu.GetMatchResponseSchemaValidator.objectMapper
+import osu.mps.osu.StableGetMatchResponseSchemaValidator
+import osu.mps.osu.StableGetMatchResponseSchemaValidator.logger
+import osu.mps.osu.StableGetMatchResponseSchemaValidator.objectMapper
 
 
 abstract class SchemaValidator(

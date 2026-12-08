@@ -6,3 +6,9 @@ out/
 .git/
 .gitignore
 README.md
+.env
+.env.*
+postgres_data*/
+.docker-cache/
+.kotlin/
+research/

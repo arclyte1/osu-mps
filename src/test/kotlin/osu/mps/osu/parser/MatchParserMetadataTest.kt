@@ -1,6 +1,6 @@
 package osu.mps.osu.parser
 
-import osu.mps.osu.GetMatchResult
+import osu.mps.osu.StableGetMatchResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,7 +9,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MatchParserMetadataTest {
-    private fun parseResult(beatmapset: String, lazerOnly: String = "", profile: String = ", \"default_group\": null, \"profile_colour\": null, \"profile_hue\": null"): GetMatchResult {
+    private fun parseResult(beatmapset: String, lazerOnly: String = "", profile: String = ", \"default_group\": null, \"profile_colour\": null, \"profile_hue\": null"): StableGetMatchResult {
         val json = """
             {
               "match": {"id": 1, "name": "test", "start_time": "2025-01-01T00:00:00Z", "end_time": null},
@@ -24,12 +24,12 @@ class MatchParserMetadataTest {
               "first_event_id": 10, "latest_event_id": 10, "current_game_id": null
             }
         """.trimIndent()
-        return MatchParser(json, null).parse()
+        return StableMatchParser(json, null).parse()
     }
 
-    private fun parse(beatmapset: String, lazerOnly: String = "", profile: String = ", \"default_group\": null, \"profile_colour\": null, \"profile_hue\": null"): GetMatchResult.Success {
+    private fun parse(beatmapset: String, lazerOnly: String = "", profile: String = ", \"default_group\": null, \"profile_colour\": null, \"profile_hue\": null"): StableGetMatchResult.Success {
         val result = parseResult(beatmapset, lazerOnly, profile)
-        return assertIs<GetMatchResult.Success>(result, (result as? GetMatchResult.Failure)?.reason)
+        return assertIs<StableGetMatchResult.Success>(result, (result as? StableGetMatchResult.Failure)?.reason)
     }
 
     @Test
@@ -79,7 +79,7 @@ class MatchParserMetadataTest {
     @Test
     fun `rejects incomplete beatmapset metadata`() {
         val result = parseResult("""{"artist":null,"artist_unicode":null,"title":null,"title_unicode":null,"user_id":null,"creator":null,"genre_id":null,"language_id":null,"anime_cover":false,"spotlight":false,"nsfw":false,"status":"pending","track_id":null,"video":false}""")
-        val failure = assertIs<GetMatchResult.Failure>(result)
+        val failure = assertIs<StableGetMatchResult.Failure>(result)
         assertTrue(failure.reason.contains("source"))
     }
 }

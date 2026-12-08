@@ -1,42 +1,19 @@
-# osu! tournament backend
+# osu! multiplayer parser
 
-Ktor backend for a small osu! tournament project.
+Ktor application that collects osu! stable multiplayer matches and lazer realtime rooms using osu! API v2. Both parsers share an API rate limiter and a scheduler; progress and parsing errors are stored in PostgreSQL.
 
-## Features
-
-- PostgreSQL with two main tables: `players` and `scores`.
-- Scheduled sync every minute:
-  - reads players from `players`
-  - fetches latest recent score from osu! API v2
-  - saves score into `scores`
-- Raw osu score JSON is stored in `scores.raw_json`.
-- Docker Compose setup for backend + Postgres.
+The lazer parser records IDs of non-realtime rooms separately; it does not parse those rooms. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for known limitations.
 
 ## Setup
 
-1. Fill root `.env` (one level above `backend`): `POSTGRES_*` or `DATABASE_*`, `DATABASE_JDBC_URL`, `OSU_CLIENT_*`.
-   Docker Compose loads it automatically. In IntelliJ use run configuration **Backend** (reads `../.env`) or set the same variables manually.
-2. Start services from the project root:
+Create a `.env` file in the project root with PostgreSQL credentials (`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`), osu! API credentials (`OSU_CLIENT_ID`, `OSU_CLIENT_SECRET`), and the starting IDs (`START_MATCH_ID`, `START_ROOM_ID`). The starting IDs are used only when there is no saved scan position or existing data. The optional `OSU_API_RATE_LIMIT` defaults to 60 requests per minute.
+
+Start the services from the project root:
 
 ```bash
 docker compose up --build
 ```
 
-Docker build uses BuildKit layer cache (Gradle deps + `.docker-cache/backend` between runs).
-First build is still slow; after that only changed `src/` is recompiled.
-Ensure BuildKit is on (`DOCKER_BUILDKIT=1`, default in Docker Desktop).
+PostgreSQL uses the custom image built from `Dockerfile.postgres`, which includes the `pguint` extension. The database depends on this image (or another PostgreSQL 16 installation with the same extension), including when restoring backups. The database data is stored in `./postgres_data`.
 
-## API
-
-- `GET /health`
-- `GET /players`
-- `POST /players`
-  - body: `{ "id": 1234567, "username": "some_player_name" }` (`id` — osu! user id)
-- `GET /players/{id}/scores`
-
-## Notes
-
-- `scores.id` — SHA-256 hex hash of `osu_score_id|user_id|created_at` (osu id may be `0` for failed scores).
-- Duplicate pulls are ignored via `INSERT ... ON CONFLICT DO NOTHING` on `scores.id`.
-- After changing the scores schema, reset the table: `DROP TABLE scores;` and restart the backend (Exposed recreates it).
-- Scheduler interval is 60 seconds.
+Logs go to standard output at INFO level by default. Set `LOG_LEVEL` to change the level; DEBUG includes per-room processing messages. API responses are retained in the parser queues when parsing fails.

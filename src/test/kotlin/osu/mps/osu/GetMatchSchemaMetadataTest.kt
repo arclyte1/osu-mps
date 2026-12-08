@@ -22,19 +22,19 @@ class GetMatchSchemaMetadataTest {
 
     @Test
     fun `validator rejects missing or null required beatmapset metadata`() {
-        val valid = GetMatchResponseSchemaValidator.validate(response("\"source\":\"\","))
+        val valid = StableGetMatchResponseSchemaValidator.validate(response("\"source\":\"\","))
         assertTrue(valid.isValid, valid.errors.toString())
         assertTrue(valid.warnings.isEmpty(), valid.warnings.toString())
 
-        val missing = GetMatchResponseSchemaValidator.validate(response(""))
+        val missing = StableGetMatchResponseSchemaValidator.validate(response(""))
         assertFalse(missing.isValid)
         assertTrue(missing.errors.any { it.message.contains("source") })
 
-        val nullSource = GetMatchResponseSchemaValidator.validate(response("\"source\":null,"))
+        val nullSource = StableGetMatchResponseSchemaValidator.validate(response("\"source\":null,"))
         assertFalse(nullSource.isValid)
         assertTrue(nullSource.errors.any { it.path.contains("source") })
 
-        val missingCover = GetMatchResponseSchemaValidator.validate(response("\"source\":\"\",").replace("\"anime_cover\":false,", ""))
+        val missingCover = StableGetMatchResponseSchemaValidator.validate(response("\"source\":\"\",").replace("\"anime_cover\":false,", ""))
         assertFalse(missingCover.isValid)
         assertTrue(missingCover.errors.any { it.message.contains("anime_cover") })
     }
@@ -43,11 +43,11 @@ class GetMatchSchemaMetadataTest {
     fun `validator requires profile fields but allows null values`() {
         val user = """{"id":1,"default_group":null,"profile_colour":null,"profile_hue":null}"""
         val json = response("\"source\":\"\",").replace("\"users\": []", "\"users\": [$user]")
-        assertTrue(GetMatchResponseSchemaValidator.validate(json).isValid)
+        assertTrue(StableGetMatchResponseSchemaValidator.validate(json).isValid)
 
         for (field in listOf("default_group", "profile_colour", "profile_hue")) {
             val missing = json.replace(",\"$field\":null", "")
-            val validation = GetMatchResponseSchemaValidator.validate(missing)
+            val validation = StableGetMatchResponseSchemaValidator.validate(missing)
             assertFalse(validation.isValid, "$field should be required")
             assertTrue(validation.errors.any { it.message.contains(field) })
         }

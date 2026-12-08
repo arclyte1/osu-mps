@@ -3,7 +3,7 @@ package osu.mps.data
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class MatchDto(
+data class StableMatchDto(
     val id: Int,
     val name: String? = null,
     val startTime: String,
@@ -11,16 +11,16 @@ data class MatchDto(
 )
 
 @Serializable
-data class EventDto(
+data class StableEventDto(
     val matchId: Int,
     val id: Long,
-    val type: EventType,
+    val type: StableEventType,
     val userId: Int? = null,
     val deltatime: Int,
 )
 
 @Serializable
-data class GameDto(
+data class StableGameDto(
     val matchId: Int,
     val id: Long,
     val eventId: Long,
@@ -29,12 +29,12 @@ data class GameDto(
     val mods: Int,
     val gameMode: GameMode,
     val beatmapId: Int,
-    val scoringType: ScoringType,
-    val teamType: TeamType,
+    val scoringType: StableScoringType,
+    val teamType: StableTeamType,
 )
 
 @Serializable
-data class ScoreDto(
+data class StableScoreDto(
     val matchId: Int,
     val gameId: Long,
     val userId: Int,
@@ -49,15 +49,15 @@ data class ScoreDto(
     val countMiss: Short,
     val passed: Boolean,
     val matchSlot: Short,
-    val matchTeam: MatchTeam,
+    val matchTeam: StableMatchTeam,
     val matchPass: Boolean,
 )
 
 @Serializable
-data class MatchParserQueueDto(
+data class StableMatchParserQueueDto(
     val matchId: Int,
     val lastChecked: String,
-    val matchStatus: MatchParserQueueStatus,
+    val matchStatus: StableMatchParserQueueStatus,
     val lastParsedEventId: Long,
     val errorText: String? = null,
     val rawJson: String? = null,
@@ -116,7 +116,7 @@ data class BeatmapDto(
 )
 
 @Serializable
-data class MatchTitleChangeDto(
+data class StableMatchTitleChangeDto(
     val matchId: Int,
     val eventId: Long,
     val timestamp: String,

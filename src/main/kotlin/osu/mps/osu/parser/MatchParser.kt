@@ -14,30 +14,30 @@ import osu.mps.core.toInstant
 import osu.mps.data.BeatmapDto
 import osu.mps.data.BeatmapsetDto
 import osu.mps.data.CountryDto
-import osu.mps.data.EventDto
-import osu.mps.data.EventType
-import osu.mps.data.GameDto
+import osu.mps.data.StableEventDto
+import osu.mps.data.StableEventType
+import osu.mps.data.StableGameDto
 import osu.mps.data.GameMode
-import osu.mps.data.MatchDto
-import osu.mps.data.MatchTeam
-import osu.mps.data.MatchTitleChangeDto
+import osu.mps.data.StableMatchDto
+import osu.mps.data.StableMatchTeam
+import osu.mps.data.StableMatchTitleChangeDto
 import osu.mps.data.PlayerDto
-import osu.mps.data.ScoreDto
-import osu.mps.data.ScoringType
-import osu.mps.data.TeamType
+import osu.mps.data.StableScoreDto
+import osu.mps.data.StableScoringType
+import osu.mps.data.StableTeamType
 import osu.mps.data.modsListToInt
 import osu.mps.data.withoutPostgresNul
-import osu.mps.osu.GetMatchResult
+import osu.mps.osu.StableGetMatchResult
 
-class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
+class StableMatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
 
     val json = Json { ignoreUnknownKeys = true }
 
-    fun parse(): GetMatchResult {
+    fun parse(): StableGetMatchResult {
         val jsonObject = json.parseToJsonElement(jsonText)
 
         if (jsonObject !is JsonObject || jsonObject.isEmpty()) {
-            return GetMatchResult.Failure("Invalid json", jsonText)
+            return StableGetMatchResult.Failure("Invalid json", jsonText)
         }
 
         try {
@@ -47,7 +47,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
             val games = parseGames(jsonCursor, match)
             val jsonEventsCount = jsonObject["events"]?.jsonArray?.count() ?: 0
             if (jsonEventsCount != games.size + events.size) {
-                return GetMatchResult.Failure("Events parsing error: parsed events count hasnt match json events count", jsonText)
+                return StableGetMatchResult.Failure("Events parsing error: parsed events count hasnt match json events count", jsonText)
             }
             val scores = parseScores(jsonCursor, games)
             val players = parsePlayers(jsonCursor)
@@ -57,7 +57,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
             val lastEventId = parseLastEventId(jsonCursor)
             val isReachedEnd = calculateIsReachedEnd(jsonCursor)
 
-            return GetMatchResult.Success(
+            return StableGetMatchResult.Success(
                 match = match,
                 games = games,
                 scores = scores,
@@ -70,17 +70,17 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                 isReachedEnd = isReachedEnd
             )
         } catch (e: JsonCursorException) {
-            return GetMatchResult.Failure(e.message ?: "JSON parse error", jsonText)
+            return StableGetMatchResult.Failure(e.message ?: "JSON parse error", jsonText)
         } catch (e: ResultFailureException) {
             return e.result
         } catch (e: Exception) {
-            return GetMatchResult.Failure(e.message ?: "Unknown error", jsonText)
+            return StableGetMatchResult.Failure(e.message ?: "Unknown error", jsonText)
         }
     }
 
-    private fun parseMatch(jsonCursor: JsonCursor): MatchDto {
+    private fun parseMatch(jsonCursor: JsonCursor): StableMatchDto {
         val match = jsonCursor["match"]
-        return MatchDto(
+        return StableMatchDto(
             id = match["id"].requireInt(),
             name = match["name"].contentOrNull,
             startTime = match["start_time"].requireString(),
@@ -88,27 +88,27 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
         )
     }
 
-    private fun parseEvents(jsonCursor: JsonCursor, match: MatchDto): List<EventDto> {
+    private fun parseEvents(jsonCursor: JsonCursor, match: StableMatchDto): List<StableEventDto> {
         return jsonCursor["events"].mapNotNullArray { event ->
             if (event.containsKey("game")) return@mapNotNullArray null
 
-            EventDto(
+            StableEventDto(
                 matchId = match.id,
                 id = event["id"].requireLong(),
-                type = event["detail"]["type"].requireEnum(EventType.Companion::dbValueOf),
+                type = event["detail"]["type"].requireEnum(StableEventType.Companion::dbValueOf),
                 userId = event["user_id"].intOrNull,
                 deltatime = (event["timestamp"].requireInstant() - match.startTime.toInstant()).epochSecond.toInt()
             )
         }
     }
 
-    private fun parseGames(jsonCursor: JsonCursor, match: MatchDto): List<GameDto> {
+    private fun parseGames(jsonCursor: JsonCursor, match: StableMatchDto): List<StableGameDto> {
         return jsonCursor["events"].mapNotNullArray { event ->
             if (!event.containsKey("game")) return@mapNotNullArray null
 
             val game = event["game"]
 
-            GameDto(
+            StableGameDto(
                 matchId = match.id,
                 id = game["id"].requireLong(),
                 eventId = event["id"].requireLong(),
@@ -118,15 +118,15 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                     .orThrowFailureException("Unknown mods"),
                 gameMode = game["mode"].requireEnum(GameMode.Companion::dbValueOf),
                 beatmapId = game["beatmap_id"].requireInt(),
-                scoringType = game["scoring_type"].requireEnum(ScoringType.Companion::dbValueOf),
-                teamType = game["team_type"].requireEnum(TeamType.Companion::dbValueOf),
+                scoringType = game["scoring_type"].requireEnum(StableScoringType.Companion::dbValueOf),
+                teamType = game["team_type"].requireEnum(StableTeamType.Companion::dbValueOf),
             )
         }
     }
 
-    private fun parseScores(jsonCursor: JsonCursor, games: List<GameDto>): List<ScoreDto> {
+    private fun parseScores(jsonCursor: JsonCursor, games: List<StableGameDto>): List<StableScoreDto> {
         val gamesJson = jsonCursor["events"].filterArray { it.containsKey("game") }
-        if (gamesJson.count() != games.size) throw ResultFailureException(GetMatchResult.Failure("Games sizes dont match while parsing scores", jsonText))
+        if (gamesJson.count() != games.size) throw ResultFailureException(StableGetMatchResult.Failure("Games sizes dont match while parsing scores", jsonText))
 
         return gamesJson.flatMap { gameJson ->
             val game = games.find { it.id == gameJson["game"]["id"].requireLong() }.orThrowFailureException("Game not found while parsing scores")
@@ -134,7 +134,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                 val statistics = score["statistics"]
                 val matchInfo = score["match"]
 
-                ScoreDto(
+                StableScoreDto(
                     matchId = game.matchId,
                     gameId = game.id,
                     userId = score["user_id"].requireInt(),
@@ -150,7 +150,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                     countMiss = statistics["count_miss"].requireShort(),
                     passed = score["passed"].requireBoolean(),
                     matchSlot = matchInfo["slot"].requireShort(),
-                    matchTeam = matchInfo["team"].requireEnum(MatchTeam.Companion::dbValueOf),
+                    matchTeam = matchInfo["team"].requireEnum(StableMatchTeam.Companion::dbValueOf),
                     matchPass = matchInfo["pass"].requireBoolean(),
                 )
             }
@@ -231,10 +231,10 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
         }
     }
 
-    private fun parseMatchTitleChanges(jsonCursor: JsonCursor): List<MatchTitleChangeDto> {
+    private fun parseMatchTitleChanges(jsonCursor: JsonCursor): List<StableMatchTitleChangeDto> {
         var lastMatchTitle = (lastParsedMatchTitle ?: jsonCursor["match"]["name"].requireString()).withoutPostgresNul()
 
-        val titleChanges = mutableListOf<MatchTitleChangeDto>()
+        val titleChanges = mutableListOf<StableMatchTitleChangeDto>()
 
         val matchId = jsonCursor["match"]["id"].requireInt()
 
@@ -245,7 +245,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
                 val text = event["detail"]["text"].requireString().withoutPostgresNul()
                 if (text != lastMatchTitle) {
                     titleChanges.add(
-                        MatchTitleChangeDto(
+                        StableMatchTitleChangeDto(
                             matchId = matchId,
                             eventId = event["id"].requireLong(),
                             timestamp = event["timestamp"].requireString(),
@@ -281,7 +281,7 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
             latestEventId != null -> {
                 latestEventId
             }
-            else -> throw ResultFailureException(GetMatchResult.Failure("Unknown exception: cannot parse last event id", jsonText))
+            else -> throw ResultFailureException(StableGetMatchResult.Failure("Unknown exception: cannot parse last event id", jsonText))
         }
     }
 
@@ -298,15 +298,15 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
     }
 
     private fun <T> T?.orThrowFailureException(message: String): T {
-        return this ?: throw ResultFailureException(GetMatchResult.Failure(message, jsonText))
+        return this ?: throw ResultFailureException(StableGetMatchResult.Failure(message, jsonText))
     }
 
     private fun <T> T?.orThrowMissingField(fieldName: String): T {
         return this ?: throw missingFieldResultException(fieldName)
     }
 
-    private fun missingFieldResult(field: String): GetMatchResult.Failure {
-        return GetMatchResult.Failure("Missing field: $field", jsonText)
+    private fun missingFieldResult(field: String): StableGetMatchResult.Failure {
+        return StableGetMatchResult.Failure("Missing field: $field", jsonText)
     }
 
     private fun missingFieldResultException(field: String): ResultFailureException {
@@ -314,6 +314,6 @@ class MatchParser(val jsonText: String, val lastParsedMatchTitle: String?) {
     }
 
     private class ResultFailureException(
-        val result: GetMatchResult.Failure
+        val result: StableGetMatchResult.Failure
     ) : Throwable()
 }

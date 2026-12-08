@@ -1,6 +1,6 @@
 package osu.mps.app
 
-import osu.mps.osu.jobs.MatchesSyncScheduler
+import osu.mps.osu.jobs.MatchesAndRoomsSyncScheduler
 import osu.mps.app.di.appModule
 import osu.mps.app.plugins.configureDatabases
 import osu.mps.app.plugins.configureHTTP
@@ -35,10 +35,10 @@ fun Application.module() {
         slf4jLogger()
         modules(appModule(parserVersion))
     }
-    val matchesSyncScheduler by inject<MatchesSyncScheduler>()
-    matchesSyncScheduler.start()
+    val matchesAndRoomsSyncScheduler by inject<MatchesAndRoomsSyncScheduler>()
+    matchesAndRoomsSyncScheduler.start()
     environment.monitor.subscribe(ApplicationStopped) {
-        matchesSyncScheduler.stop()
+        matchesAndRoomsSyncScheduler.stop()
     }
     configureRouting()
 }
