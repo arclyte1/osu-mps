@@ -5,7 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import org.slf4j.LoggerFactory
-import osu.mps.config.AppConfig
+import osu.mps.osu.OsuApiService
 import osu.mps.core.scheduler.SyncScheduler
 import java.time.Instant
 import kotlin.math.roundToInt
@@ -14,12 +14,13 @@ import kotlin.time.Duration.Companion.minutes
 class MatchesAndRoomsSyncScheduler(
     private val stable: StableMatchesSyncWorker,
     private val lazer: LazerRoomsSyncWorker,
+    private val osuService: OsuApiService,
 ) : SyncScheduler(1.minutes) {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val allocator = ProportionalQuotaAllocator()
 
     override suspend fun runOnce() = supervisorScope {
-        val capacity = ((AppConfig.osuApiRateLimit() * 1.5).toInt() - stable.inFlightCount - lazer.inFlightCount).coerceAtLeast(0)
+        val capacity = ((osuService.totalRateLimitPerMinute * 1.5).toInt() - stable.inFlightCount - lazer.inFlightCount).coerceAtLeast(0)
         if (capacity == 0) return@supervisorScope
         val now = Instant.now()
         val stableWork = async {

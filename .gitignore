@@ -11,6 +11,7 @@ out/
 *.iws
 
 # Local configuration and secrets
+osu-api-endpoints.json
 .env
 .env.*
 !.env.example

@@ -8,6 +8,7 @@ out/
 README.md
 .env
 .env.*
+osu-api-endpoints.json
 postgres_data*/
 .docker-cache/
 .kotlin/

@@ -7,7 +7,6 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.engine.cio.CIOEngineConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -30,9 +29,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.slf4j.LoggerFactory
-import osu.mps.config.AppConfig
+import osu.mps.config.OsuApiEndpointConfig
 import osu.mps.core.ratelimiter.PriorityRateLimiter
 import osu.mps.core.ratelimiter.RequestPriority
+import osu.mps.core.ratelimiter.WeightedEndpointSelector
 import osu.mps.data.BeatmapDto
 import osu.mps.data.BeatmapsetDto
 import osu.mps.data.StableEventDto
@@ -85,19 +85,31 @@ sealed class GetLazerSnapshotResult {
     data object NotFound : GetLazerSnapshotResult()
 }
 
-class OsuApiService(
-    private val clientId: String,
-    private val clientSecret: String,
-    private val rateLimiter: PriorityRateLimiter = PriorityRateLimiter(60_000L / AppConfig.osuApiRateLimit()),
-) {
+class OsuApiService(configs: List<OsuApiEndpointConfig>) {
+    constructor(clientId: String, clientSecret: String) : this(listOf(
+        OsuApiEndpointConfig("direct", "https://osu.ppy.sh", clientId, clientSecret, 60)
+    ))
+
+    init {
+        require(configs.isNotEmpty()) { "At least one osu! API endpoint is required" }
+        require(configs.map { it.name }.toSet().size == configs.size) { "Endpoint names must be unique" }
+        require(configs.sumOf { it.rateLimitPerMinute.toLong() } <= Int.MAX_VALUE / 2) { "Combined API rate limit is too large" }
+    }
+
+    val totalRateLimitPerMinute: Int = configs.sumOf { it.rateLimitPerMinute }
+    private val endpointSelector = WeightedEndpointSelector(configs.map { Endpoint(it) to it.rateLimitPerMinute })
+
+    private class Endpoint(val config: OsuApiEndpointConfig) {
+        val rateLimiter = PriorityRateLimiter((60_000L + config.rateLimitPerMinute - 1) / config.rateLimitPerMinute)
+        val tokenLock = Mutex()
+        @Volatile var cachedToken: Token? = null
+    }
     private val logger = LoggerFactory.getLogger(javaClass)
     private val json = Json { ignoreUnknownKeys = true }
 
     private val httpClient = createOsuHttpClient()
 
-    private val authorizedHttpClient = createOsuHttpClient {
-        defaultRequest { url(API_V2_BASE) }
-    }
+    private val authorizedHttpClient = createOsuHttpClient()
 
     private fun createOsuHttpClient(
         configure: HttpClientConfig<CIOEngineConfig>.() -> Unit = {}
@@ -116,19 +128,22 @@ class OsuApiService(
     private suspend fun authorizedGet(
         path: String,
         priority: RequestPriority = RequestPriority.Normal,
+        endpoint: Endpoint = endpointSelector.next(),
         configure: HttpRequestBuilder.() -> Unit = {},
     ): HttpResponse {
-        val token = getAccessToken()
-        return rateLimitedRequest(rateLimiter, priority) {
-            authorizedHttpClient.get(path) {
+        val token = getAccessToken(endpoint)
+        return rateLimitedRequest(endpoint.rateLimiter, priority) {
+            authorizedHttpClient.get("${endpoint.config.baseUrl}/api/v2/$path") {
                 headers.append(HttpHeaders.Authorization, "Bearer $token")
                 configure()
             }
         }
     }
 
-    suspend fun getLastMatchId(): Int? {
-        val response = authorizedGet("matches", RequestPriority.High) {
+    suspend fun getLastMatchId(): Int? = getLastMatchId(endpointSelector.next())
+
+    private suspend fun getLastMatchId(endpoint: Endpoint): Int? {
+        val response = authorizedGet("matches", RequestPriority.High, endpoint) {
             parameter("limit", 1)
         }
 
@@ -217,14 +232,15 @@ class OsuApiService(
     }
 
     suspend fun getMatch(id: Int, afterEventId: Long, lastParsedMatchTitle: String?): StableGetMatchResult {
-        val response = authorizedGet("matches/${id}") {
+        val endpoint = endpointSelector.next()
+        val response = authorizedGet("matches/${id}", endpoint = endpoint) {
             parameter("limit", 100)
             parameter("after", afterEventId)
         }
         val body = response.bodyAsText()
 
         if (response.status.value == 401) {
-            val lastMatchId = getLastMatchId()
+            val lastMatchId = getLastMatchId(endpoint)
             return if (lastMatchId != null) {
                 StableGetMatchResult.Private
             } else {
@@ -233,7 +249,7 @@ class OsuApiService(
         }
 
         if (response.status.value == 404) {
-            val lastMatchId = getLastMatchId()
+            val lastMatchId = getLastMatchId(endpoint)
             return if (lastMatchId != null) {
                 StableGetMatchResult.NotFound
             } else {
@@ -254,21 +270,21 @@ class OsuApiService(
         return StableMatchParser(body, lastParsedMatchTitle).parse()
     }
 
-    private suspend fun getAccessToken(): String {
-        val existing = cachedToken
+    private suspend fun getAccessToken(endpoint: Endpoint): String {
+        val existing = endpoint.cachedToken
         if (existing != null && !existing.isExpired()) return existing.value
 
-        return tokenLock.withLock {
-            val current = cachedToken
+        return endpoint.tokenLock.withLock {
+            val current = endpoint.cachedToken
             if (current != null && !current.isExpired()) return@withLock current.value
 
-            val tokenResponse = rateLimitedRequest(rateLimiter, RequestPriority.High) {
-                httpClient.post(OAUTH_TOKEN_URL) {
+            val tokenResponse = rateLimitedRequest(endpoint.rateLimiter, RequestPriority.High) {
+                httpClient.post("${endpoint.config.baseUrl}/oauth/token") {
                     contentType(ContentType.Application.Json)
                     setBody(
                         mapOf(
-                            "client_id" to clientId,
-                            "client_secret" to clientSecret,
+                            "client_id" to endpoint.config.clientId,
+                            "client_secret" to endpoint.config.clientSecret,
                             "grant_type" to "client_credentials",
                             "scope" to "public"
                         )
@@ -281,7 +297,7 @@ class OsuApiService(
                 expiresAtEpochMs = System.currentTimeMillis() +
                     ((tokenResponse.expiresIn - 120).coerceAtLeast(30) * 1000)
             )
-            cachedToken = token
+            endpoint.cachedToken = token
             token.value
         }
     }
@@ -299,12 +315,7 @@ class OsuApiService(
         fun isExpired(): Boolean = System.currentTimeMillis() >= expiresAtEpochMs
     }
 
-    private val tokenLock = Mutex()
-    private var cachedToken: Token? = null
-
     companion object {
-        private const val API_V2_BASE = "https://osu.ppy.sh/api/v2/"
-        private const val OAUTH_TOKEN_URL = "https://osu.ppy.sh/oauth/token"
         private const val CONNECT_TIMEOUT_MS = 10_000L
         private const val SOCKET_TIMEOUT_MS = 30_000L
         private const val REQUEST_TIMEOUT_MS = 60_000L

@@ -1,7 +1,7 @@
 package osu.mps.app.di
 
 import org.koin.dsl.module
-import osu.mps.config.AppConfig
+import osu.mps.config.loadOsuApiEndpoints
 import osu.mps.data.BeatmapRepository
 import osu.mps.data.BeatmapsetRepository
 import osu.mps.data.CountryRepository
@@ -33,10 +33,7 @@ fun appModule(parserVersion: Short) = module {
     single { StableMatchParserQueueRepository() }
     single { StableMatchTitleChangeRepository() }
     single {
-        OsuApiService(
-            clientId = AppConfig.osuClientId(),
-            clientSecret = AppConfig.osuClientSecret(),
-        )
+        OsuApiService(loadOsuApiEndpoints())
     }
     single {
         StableMatchesSyncWorker(
@@ -61,5 +58,5 @@ fun appModule(parserVersion: Short) = module {
             parserVersion = parserVersion,
         )
     }
-    single { MatchesAndRoomsSyncScheduler(stable = get(), lazer = get()) }
+    single { MatchesAndRoomsSyncScheduler(stable = get(), lazer = get(), osuService = get()) }
 }

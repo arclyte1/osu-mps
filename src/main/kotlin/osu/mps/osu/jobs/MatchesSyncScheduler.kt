@@ -78,7 +78,7 @@ class StableMatchesSyncWorker(
             lastMatchId == null || lastMatchId < matchNewDownloadStartId -> {
                 mpsToDownload.addAll(checkAgainMps.map(LoadMatchTask::Update))
             }
-            lastMatchId.toLong() - matchNewDownloadStartId + 1 > MAX_TASKS_IN_QUEUE / 2 -> {
+            lastMatchId.toLong() - matchNewDownloadStartId + 1 > (osuService.totalRateLimitPerMinute * 1.5).toInt() / 2 -> {
                 mpsToDownload.addAll(checkAgainMps.take(newTasksMaxCount / 2).map(LoadMatchTask::Update))
                 val added = mpsToDownload.size
                 addNewMatches(newTasksMaxCount - added)
@@ -173,7 +173,6 @@ class StableMatchesSyncWorker(
     }
 
     companion object {
-        val MAX_TASKS_IN_QUEUE = (AppConfig.osuApiRateLimit() * 1.5).toInt()
         const val DOWNLOAD_SAME_MATCH_DELAY_SECONDS = 300L
     }
 }

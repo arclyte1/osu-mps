@@ -1,0 +1,18 @@
+{
+  "endpoints": [
+    {
+      "name": "direct",
+      "base_url": "https://osu.ppy.sh",
+      "client_id_env": "OSU_CLIENT_ID",
+      "client_secret_env": "OSU_CLIENT_SECRET",
+      "rate_limit_per_minute": 60
+    },
+    {
+      "name": "proxy-1",
+      "base_url": "https://proxy.example.com",
+      "client_id_env": "OSU_PROXY_1_CLIENT_ID",
+      "client_secret_env": "OSU_PROXY_1_CLIENT_SECRET",
+      "rate_limit_per_minute": 60
+    }
+  ]
+}

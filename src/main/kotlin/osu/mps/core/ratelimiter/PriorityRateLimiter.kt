@@ -21,7 +21,7 @@ class PriorityRateLimiter(
     private val mutex = Mutex()
     private val queue = PriorityQueue<WaitEntry>()
     private val nextOrder = AtomicLong(0L)
-    private var lastRequestAtMs = 0L
+    private var lastRequestAtNanos: Long? = null
     private var processorRunning = false
 
     suspend fun acquire(priority: RequestPriority = RequestPriority.Normal) {
@@ -65,7 +65,11 @@ class PriorityRateLimiter(
         while (true) {
             val waitMs = mutex.withLock {
                 if (queue.isEmpty()) return
-                (lastRequestAtMs + minIntervalMs - System.currentTimeMillis()).coerceAtLeast(0)
+                val last = lastRequestAtNanos
+                if (last == null) 0L else {
+                    val remainingNanos = minIntervalMs * 1_000_000L - (System.nanoTime() - last)
+                    if (remainingNanos <= 0) 0L else (remainingNanos + 999_999L) / 1_000_000L
+                }
             }
 
             if (waitMs > 0) {
@@ -74,7 +78,7 @@ class PriorityRateLimiter(
 
             val deferred = mutex.withLock {
                 val entry = queue.poll() ?: return
-                lastRequestAtMs = System.currentTimeMillis()
+                lastRequestAtNanos = System.nanoTime()
                 entry.deferred
             }
 
