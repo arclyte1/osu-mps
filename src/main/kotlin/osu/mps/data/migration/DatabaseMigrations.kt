@@ -13,6 +13,27 @@ object DatabaseMigrations {
         addBeatmapsetAndPlayerFields()
         addMetadataParsedAt()
         allowUnplayedLazerPlaylistItems()
+        widenLazerStatistics()
+    }
+
+    private fun widenLazerStatistics() {
+        TransactionManager.current().exec(
+            """
+            DO $$
+            DECLARE changes text;
+            BEGIN
+                SELECT string_agg(format('ALTER COLUMN %I TYPE INTEGER', attname), ', ' ORDER BY attname)
+                INTO changes
+                FROM pg_attribute
+                WHERE attrelid = to_regclass('public.lazer_score')
+                  AND attname IN ('statistics_ignore_miss', 'statistics_large_tick_miss')
+                  AND atttypid = 'smallint'::regtype AND NOT attisdropped;
+                IF changes IS NOT NULL THEN
+                    EXECUTE 'ALTER TABLE public.lazer_score ' || changes;
+                END IF;
+            END $$;
+            """.trimIndent()
+        )
     }
 
     private fun addMetadataParsedAt() {

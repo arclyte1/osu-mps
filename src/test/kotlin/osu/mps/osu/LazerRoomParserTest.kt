@@ -132,6 +132,10 @@ class LazerRoomParserTest {
             } },
             buildJsonObject { put("acronym", "AC"); putJsonObject("settings") { put("minimum_accuracy", 0.95) } },
             buildJsonObject { put("acronym", "MU"); putJsonObject("settings") { put("inverse_muting", true); put("enable_metronome", false) } },
+            buildJsonObject { put("acronym", "TP"); putJsonObject("settings") { put("metronome", false) } },
+            buildJsonObject { put("acronym", "SR"); putJsonObject("settings") {
+                put("one_third_conversion", true); put("one_sixth_conversion", false); put("one_eighth_conversion", true)
+            } },
             buildJsonObject { put("acronym", "CL"); putJsonObject("settings") { put("classic_note_lock", false) } },
             buildJsonObject { put("acronym", "MR"); putJsonObject("settings") { put("reflection", "1") } },
             buildJsonObject { put("acronym", "MR"); putJsonObject("settings") { put("reflection", 2) } },
@@ -161,6 +165,12 @@ class LazerRoomParserTest {
             val updatedRoot = JsonObject(root + (playlistKey to JsonArray(listOf(updatedItem))))
             val result = validate(updatedRoot.toString())
             assertTrue(result.isValid && result.warnings.isEmpty(), (result.errors + result.warnings).toString())
+            val invalidMods = JsonArray(listOf(buildJsonObject {
+                put("acronym", "SR"); putJsonObject("settings") { put("one_third_conversion", "true") }
+            }))
+            val invalidItem = JsonObject(item + ("required_mods" to invalidMods))
+            val invalidRoot = JsonObject(root + (playlistKey to JsonArray(listOf(invalidItem))))
+            assertFalse(validate(invalidRoot.toString()).isValid)
         }
     }
 

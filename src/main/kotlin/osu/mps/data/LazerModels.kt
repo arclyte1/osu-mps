@@ -210,12 +210,12 @@ object LazerScoreTable : Table("lazer_score") {
     val statisticsMiss = integer("statistics_miss").nullable()
     val statisticsGreat = integer("statistics_great").nullable()
     val statisticsIgnoreHit = short("statistics_ignore_hit").nullable()
-    val statisticsIgnoreMiss = short("statistics_ignore_miss").nullable()
+    val statisticsIgnoreMiss = integer("statistics_ignore_miss").nullable()
     val statisticsLargeBonus = short("statistics_large_bonus").nullable()
     val statisticsSmallBonus = short("statistics_small_bonus").nullable()
     val statisticsLargeTickHit = short("statistics_large_tick_hit").nullable()
     val statisticsSliderTailHit = short("statistics_slider_tail_hit").nullable()
-    val statisticsLargeTickMiss = short("statistics_large_tick_miss").nullable()
+    val statisticsLargeTickMiss = integer("statistics_large_tick_miss").nullable()
     val statisticsGood = short("statistics_good").nullable()
     val statisticsPerfect = integer("statistics_perfect").nullable()
     val statisticsComboBreak = short("statistics_combo_break").nullable()
@@ -225,17 +225,17 @@ object LazerScoreTable : Table("lazer_score") {
         "miss" to statisticsMiss,
         "great" to statisticsGreat,
         "perfect" to statisticsPerfect,
+        "ignore_miss" to statisticsIgnoreMiss,
+        "large_tick_miss" to statisticsLargeTickMiss,
     )
     val statisticsInt2Columns = mapOf(
         "ok" to statisticsOk,
         "meh" to statisticsMeh,
         "ignore_hit" to statisticsIgnoreHit,
-        "ignore_miss" to statisticsIgnoreMiss,
         "large_bonus" to statisticsLargeBonus,
         "small_bonus" to statisticsSmallBonus,
         "large_tick_hit" to statisticsLargeTickHit,
         "slider_tail_hit" to statisticsSliderTailHit,
-        "large_tick_miss" to statisticsLargeTickMiss,
         "good" to statisticsGood,
         "combo_break" to statisticsComboBreak,
         "small_tick_hit" to statisticsSmallTickHit,

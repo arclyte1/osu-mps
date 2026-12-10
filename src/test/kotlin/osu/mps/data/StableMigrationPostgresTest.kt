@@ -10,6 +10,30 @@ import kotlin.test.assertEquals
 /** Requires a disposable database: migrations operate on the public schema. */
 class StableMigrationPostgresTest {
     @Test
+    fun `widen score statistics without losing data and rerun safely`() {
+        val url = System.getenv("OSU_MPS_MIGRATION_TEST_JDBC_URL")
+        assumeTrue("Set OSU_MPS_MIGRATION_TEST_JDBC_URL to a disposable database", url != null)
+        val db = Database.connect(url!!, driver = "org.postgresql.Driver",
+            user = System.getenv("OSU_MPS_TEST_DB_USER") ?: "postgres",
+            password = System.getenv("OSU_MPS_TEST_DB_PASSWORD") ?: "")
+        transaction(db) {
+            maxAttempts = 1
+            try {
+                val occupied = exec("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'") { rs -> rs.next(); rs.getInt(1) }
+                check(occupied == 0) { "Migration test requires an empty public schema" }
+                exec("CREATE TABLE public.lazer_score (id integer PRIMARY KEY, statistics_ignore_miss smallint, statistics_large_tick_miss smallint)")
+                exec("INSERT INTO public.lazer_score VALUES (1, 123, 456)")
+                DatabaseMigrations.run()
+                DatabaseMigrations.run()
+                exec("INSERT INTO public.lazer_score VALUES (2, 43207, 102648)")
+                assertEquals(2, exec("SELECT count(*) FROM public.lazer_score WHERE (id=1 AND statistics_ignore_miss=123 AND statistics_large_tick_miss=456) OR (id=2 AND statistics_ignore_miss=43207 AND statistics_large_tick_miss=102648)") { rs -> rs.next(); rs.getInt(1) })
+            } finally {
+                rollback()
+            }
+        }
+    }
+
+    @Test
     fun `metadata parsed timestamps start null and survive repeated migrations`() {
         val url = System.getenv("OSU_MPS_MIGRATION_TEST_JDBC_URL")
         assumeTrue("Set OSU_MPS_MIGRATION_TEST_JDBC_URL to a disposable database", url != null)

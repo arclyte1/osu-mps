@@ -19,6 +19,7 @@ import org.jetbrains.exposed.sql.update
 import osu.mps.osu.parser.LazerRoomPage
 import osu.mps.osu.parser.LazerRoomSnapshot
 import java.time.Instant
+import java.sql.Connection
 
 class LazerSyncRepository(
     private val players: PlayerRepository,
@@ -156,7 +157,7 @@ class LazerSyncRepository(
 
     /** The page and durable event cursor are committed as a unit. */
     fun savePage(entry: LazerRoomParserQueueDto, responsePage: LazerRoomPage,
-                 snapshot: LazerRoomSnapshot? = null, now: Instant = Instant.now()) = transaction {
+                 snapshot: LazerRoomSnapshot? = null, now: Instant = Instant.now()) = transaction(Connection.TRANSACTION_READ_COMMITTED) {
         val recentAbort = responsePage.events.firstOrNull {
             it.eventType == "game_aborted" && Instant.parse(it.createdAt).plusSeconds(ABORT_RECHECK_DELAY_SECONDS).isAfter(now)
         }

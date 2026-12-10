@@ -43,6 +43,17 @@ class SharedSchedulerPlanningPostgresTest {
                 assertEquals(203L, matches.nextMatchId())
                 assertEquals(6, stable.inFlightCount)
 
+                // One-slot allocations must alternate between old queue entries and new IDs.
+                val singleSlotWorker = StableMatchesSyncWorker(StableMatchRepository(1), StableGameRepository(), StableScoreRepository(),
+                    StableEventRepository(), PlayerRepository(), CountryRepository(), BeatmapsetRepository(), BeatmapRepository(),
+                    matches, StableMatchTitleChangeRepository(), api)
+                val firstSingle = singleSlotWorker.createTasks(StableAvailableWork(300, 1000, before, 3, 701), 1)
+                assertTrue(firstSingle.single() is StableMatchesSyncWorker.LoadMatchTask.Update)
+                val secondSingle = singleSlotWorker.createTasks(StableAvailableWork(300, 1000, before, 3, 701), 1)
+                assertTrue(secondSingle.single() is StableMatchesSyncWorker.LoadMatchTask.New)
+                val thirdSingle = singleSlotWorker.createTasks(StableAvailableWork(301, 1000, before, 3, 700), 1)
+                assertTrue(thirdSingle.single() is StableMatchesSyncWorker.LoadMatchTask.Update)
+
                 val rooms = LazerSyncRepository(PlayerRepository(), CountryRepository(), BeatmapRepository(), BeatmapsetRepository())
                 val lazer = LazerRoomsSyncWorker(LazerRoomProgressRepository(), rooms, api, 1)
                 rooms.reserve(900, 902)

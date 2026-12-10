@@ -36,6 +36,7 @@ class StableMatchesSyncWorker(
 
     private val logger = LoggerFactory.getLogger(javaClass)
     private val matchIdsInDownloadQueue = ConcurrentSet<Int>()
+    private var retryOnSingleSlot = true
 
     val inFlightCount: Int get() = matchIdsInDownloadQueue.size
 
@@ -77,6 +78,11 @@ class StableMatchesSyncWorker(
         when {
             lastMatchId == null || lastMatchId < matchNewDownloadStartId -> {
                 mpsToDownload.addAll(checkAgainMps.map(LoadMatchTask::Update))
+            }
+            newTasksMaxCount == 1 && checkAgainMps.isNotEmpty() -> {
+                if (retryOnSingleSlot) mpsToDownload.add(LoadMatchTask.Update(checkAgainMps.first()))
+                else addNewMatches(1)
+                retryOnSingleSlot = !retryOnSingleSlot
             }
             lastMatchId.toLong() - matchNewDownloadStartId + 1 > (osuService.totalRateLimitPerMinute * 1.5).toInt() / 2 -> {
                 mpsToDownload.addAll(checkAgainMps.take(newTasksMaxCount / 2).map(LoadMatchTask::Update))
