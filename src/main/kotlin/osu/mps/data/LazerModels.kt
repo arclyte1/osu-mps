@@ -152,7 +152,7 @@ object LazerMaximumStatisticsTable : Table("lazer_maximum_statistics") {
     val good = short("good").nullable()
     val perfect = integer("perfect").nullable()
     val comboBreak = short("combo_break").nullable()
-    val smallTickHit = short("small_tick_hit").nullable()
+    val smallTickHit = integer("small_tick_hit").nullable()
     val smallTickMiss = short("small_tick_miss").nullable()
     val int4Columns = mapOf(
         "great" to great,
@@ -161,6 +161,7 @@ object LazerMaximumStatisticsTable : Table("lazer_maximum_statistics") {
         "ignore_hit" to ignoreHit,
         "small_bonus" to smallBonus,
         "perfect" to perfect,
+        "small_tick_hit" to smallTickHit,
     )
     val int2Columns = mapOf(
         "ok" to ok,
@@ -171,7 +172,6 @@ object LazerMaximumStatisticsTable : Table("lazer_maximum_statistics") {
         "large_tick_miss" to largeTickMiss,
         "good" to good,
         "combo_break" to comboBreak,
-        "small_tick_hit" to smallTickHit,
         "small_tick_miss" to smallTickMiss,
     )
     override val primaryKey = PrimaryKey(id)
@@ -209,7 +209,7 @@ object LazerScoreTable : Table("lazer_score") {
     val statisticsMeh = short("statistics_meh").nullable()
     val statisticsMiss = integer("statistics_miss").nullable()
     val statisticsGreat = integer("statistics_great").nullable()
-    val statisticsIgnoreHit = short("statistics_ignore_hit").nullable()
+    val statisticsIgnoreHit = integer("statistics_ignore_hit").nullable()
     val statisticsIgnoreMiss = integer("statistics_ignore_miss").nullable()
     val statisticsLargeBonus = short("statistics_large_bonus").nullable()
     val statisticsSmallBonus = short("statistics_small_bonus").nullable()
@@ -226,12 +226,12 @@ object LazerScoreTable : Table("lazer_score") {
         "great" to statisticsGreat,
         "perfect" to statisticsPerfect,
         "ignore_miss" to statisticsIgnoreMiss,
+        "ignore_hit" to statisticsIgnoreHit,
         "large_tick_miss" to statisticsLargeTickMiss,
     )
     val statisticsInt2Columns = mapOf(
         "ok" to statisticsOk,
         "meh" to statisticsMeh,
-        "ignore_hit" to statisticsIgnoreHit,
         "large_bonus" to statisticsLargeBonus,
         "small_bonus" to statisticsSmallBonus,
         "large_tick_hit" to statisticsLargeTickHit,

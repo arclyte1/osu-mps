@@ -26,10 +26,17 @@ object DatabaseMigrations {
                 INTO changes
                 FROM pg_attribute
                 WHERE attrelid = to_regclass('public.lazer_score')
-                  AND attname IN ('statistics_ignore_miss', 'statistics_large_tick_miss')
+                  AND attname IN ('statistics_ignore_miss', 'statistics_large_tick_miss', 'statistics_ignore_hit')
                   AND atttypid = 'smallint'::regtype AND NOT attisdropped;
                 IF changes IS NOT NULL THEN
                     EXECUTE 'ALTER TABLE public.lazer_score ' || changes;
+                END IF;
+                IF EXISTS (
+                    SELECT 1 FROM pg_attribute
+                    WHERE attrelid = to_regclass('public.lazer_maximum_statistics')
+                      AND attname = 'small_tick_hit' AND atttypid = 'smallint'::regtype AND NOT attisdropped
+                ) THEN
+                    ALTER TABLE public.lazer_maximum_statistics ALTER COLUMN small_tick_hit TYPE INTEGER;
                 END IF;
             END $$;
             """.trimIndent()
