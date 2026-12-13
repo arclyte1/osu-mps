@@ -4,6 +4,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.jetbrains.exposed.sql.SortOrder
+import org.jetbrains.exposed.sql.Op
+import org.jetbrains.exposed.sql.SqlExpressionBuilder
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.notInList
@@ -46,11 +48,20 @@ class LazerSyncRepository(
         }
     }
 
+    private fun eligible(before: Instant, abortedBefore: Instant): Op<Boolean> = SqlExpressionBuilder.run {
+        val queue = LazerRoomParserQueueTable
+        val http500Reasons = listOf("HTTP 500", "Room snapshot HTTP 500")
+        val http500 = (queue.status eq "error") and (queue.errorText inList http500Reasons)
+        val other = (queue.status neq "error") or queue.errorText.isNull() or (queue.errorText notInList http500Reasons)
+        // `before` is the normal five-minute cutoff, so both queries share the same reference time.
+        val http500Before = before.minusSeconds(HTTP_500_RECHECK_DELAY_SECONDS - NORMAL_RECHECK_DELAY_SECONDS)
+        ((queue.status neq "game_aborted_recheck") and other and (queue.lastChecked less before)) or
+            ((queue.status eq "game_aborted_recheck") and (queue.lastChecked lessEq abortedBefore)) or
+            (http500 and (queue.lastChecked lessEq http500Before))
+    }
+
     fun pendingCount(before: Instant, abortedBefore: Instant, excluded: Collection<Long>): Long = transaction {
-        val query = LazerRoomParserQueueTable.selectAll().where {
-            ((LazerRoomParserQueueTable.status neq "game_aborted_recheck") and (LazerRoomParserQueueTable.lastChecked less before)) or
-                ((LazerRoomParserQueueTable.status eq "game_aborted_recheck") and (LazerRoomParserQueueTable.lastChecked lessEq abortedBefore))
-        }
+        val query = LazerRoomParserQueueTable.selectAll().where { eligible(before, abortedBefore) }
         if (excluded.isNotEmpty()) query.andWhere { LazerRoomParserQueueTable.roomId notInList excluded.toList() }
         query.count()
     }
@@ -58,10 +69,7 @@ class LazerSyncRepository(
     fun pending(limit: Int, before: Instant, abortedBefore: Instant = Instant.now().minusSeconds(ABORT_RECHECK_DELAY_SECONDS),
                 excluded: Collection<Long> = emptyList()): List<LazerRoomParserQueueDto> = transaction {
         if (limit <= 0) return@transaction emptyList()
-        val query = LazerRoomParserQueueTable.selectAll().where {
-                ((LazerRoomParserQueueTable.status neq "game_aborted_recheck") and (LazerRoomParserQueueTable.lastChecked less before)) or
-                    ((LazerRoomParserQueueTable.status eq "game_aborted_recheck") and (LazerRoomParserQueueTable.lastChecked lessEq abortedBefore))
-            }
+        val query = LazerRoomParserQueueTable.selectAll().where { eligible(before, abortedBefore) }
         if (excluded.isNotEmpty()) query.andWhere { LazerRoomParserQueueTable.roomId notInList excluded.toList() }
         query.orderBy(LazerRoomParserQueueTable.lastChecked, SortOrder.ASC).limit(limit).map { row ->
                 LazerRoomParserQueueDto(row[LazerRoomParserQueueTable.roomId], row[LazerRoomParserQueueTable.lastChecked].toString(),
@@ -78,12 +86,6 @@ class LazerSyncRepository(
             (LazerRoomEventTable.roomId eq entry.roomId) and (LazerRoomEventTable.eventType eq LazerEventType.game_started)
         }.orderBy(LazerRoomEventTable.id, SortOrder.DESC).limit(1).singleOrNull()
         event?.get(LazerRoomEventTable.id)?.minus(1)?.coerceAtLeast(0) ?: entry.lastParsedEventId
-    }
-
-    fun hasFinishedSnapshot(roomId: Long): Boolean = transaction {
-        val room = LazerRoomTable.selectAll().where { LazerRoomTable.id eq roomId }.singleOrNull()
-            ?: return@transaction false
-        isFinishedRoomSnapshot(room[LazerRoomTable.active], room[LazerRoomTable.endsAt], Instant.now())
     }
 
     /** Clear entries already fully saved by the previous finishing-based implementation. */
@@ -298,11 +300,10 @@ class LazerSyncRepository(
         }
         val ended = isFinishedRoomSnapshot(r.active, r.endsAt?.let(Instant::parse), now)
         val eventsConfirmEnded = isFinishedRoomSnapshot(page.room.active, page.room.endsAt?.let(Instant::parse), now)
-        if (ended && eventsConfirmEnded && caughtUp) {
+        if (snapshot != null && ended && eventsConfirmEnded && caughtUp) {
             LazerRoomParserQueueTable.deleteWhere { LazerRoomParserQueueTable.roomId eq entry.roomId }
         } else {
-            // If the room ended between the events request and the snapshot request,
-            // fetch events again immediately to include events produced in between.
+            // Retry immediately if there are more events or a final snapshot is still required.
             updateQueue(entry.copy(lastChecked = if (caughtUp && !ended) now.toString() else Instant.EPOCH.toString(),
                 status = "ongoing", lastParsedEventId = cursor, errorText = null, rawJson = null))
         }
@@ -310,6 +311,8 @@ class LazerSyncRepository(
 }
 
 const val ABORT_RECHECK_DELAY_SECONDS = 9L * 60
+const val NORMAL_RECHECK_DELAY_SECONDS = 5L * 60
+const val HTTP_500_RECHECK_DELAY_SECONDS = 2L * 60 * 60
 
 internal fun isFinishedRoomSnapshot(active: Boolean, endsAt: Instant?, now: Instant): Boolean =
     !active && endsAt != null && !endsAt.isAfter(now)

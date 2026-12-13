@@ -52,7 +52,6 @@ class LazerSyncPostgresTest {
                 val page = LazerRoomParser(1).parse(body, 100, 0)
                 val snapshotBody = checkNotNull(javaClass.getResource("/osu/lazer-room.json")).readText()
                 val snapshot = LazerRoomSnapshotParser().parse(snapshotBody, page.room)
-                assertFalse(repo.hasFinishedSnapshot(100))
                 val firstPage = page.copy(room = page.room.copy(lastEventId = 11))
                 repo.savePage(entry, firstPage, snapshot.copy(room = snapshot.room.copy(lastEventId = 11)))
                 assertNotNull(PlayerTable.selectAll().first()[PlayerTable.lastParsedAt])
@@ -73,7 +72,6 @@ class LazerSyncPostgresTest {
                 assertTrue(BeatmapsetTable.selectAll().single { it[BeatmapsetTable.id] == beatmapset.id }[BeatmapsetTable.lastParsedAt]!! > oldParsedAt)
                 BeatmapsetRepository().insertPlaceholders(listOf(999999999))
                 assertNull(BeatmapsetTable.selectAll().single { it[BeatmapsetTable.id] == 999999999 }[BeatmapsetTable.lastParsedAt])
-                assertTrue(repo.hasFinishedSnapshot(100))
                 assertEquals(1, LazerRoomTable.selectAll().count())
                 assertEquals(1, LazerRoomEventTable.selectAll().count())
                 assertEquals(1, LazerScoreTable.selectAll().count())
@@ -117,7 +115,7 @@ class LazerSyncPostgresTest {
                 val finalEvent = page.events.single().copy(id = 11)
                 val finalPage = page.copy(room = page.room.copy(lastEventId = 11), events = listOf(finalEvent),
                     lastEventId = 11, scoreMods = emptyList(), itemMods = emptyList())
-                repo.savePage(updated, finalPage)
+                repo.savePage(updated, finalPage, snapshot.copy(room = snapshot.room.copy(lastEventId = 11)))
                 assertEquals(1, LazerScoreTable.selectAll().count())
                 assertEquals(0, LazerScoreModTable.selectAll().count())
                 assertNull(repo.pending(10, Instant.now().plusSeconds(1)).firstOrNull { it.roomId == 100L })
@@ -136,7 +134,17 @@ class LazerSyncPostgresTest {
                 val racePending = repo.pending(10, Instant.now().plusSeconds(1)).first { it.roomId == 100L }
                 assertEquals("ongoing", racePending.status)
                 assertEquals(Instant.EPOCH.toString(), racePending.lastChecked)
-                repo.savePage(racePending, page)
+                repo.savePage(racePending, page, snapshot)
+                assertNull(repo.pending(10, Instant.now().plusSeconds(1)).firstOrNull { it.roomId == 100L })
+
+                // A finished and caught-up page alone cannot complete a room without its final playlist.
+                repo.reserve(100, 100)
+                val noSnapshotEntry = repo.pending(10, Instant.now().plusSeconds(1)).first { it.roomId == 100L }
+                repo.savePage(noSnapshotEntry, page)
+                val needsSnapshot = repo.pending(10, Instant.now().plusSeconds(1)).first { it.roomId == 100L }
+                assertEquals("ongoing", needsSnapshot.status)
+                assertEquals(Instant.EPOCH.toString(), needsSnapshot.lastChecked)
+                repo.savePage(needsSnapshot, page, snapshot)
                 assertNull(repo.pending(10, Instant.now().plusSeconds(1)).firstOrNull { it.roomId == 100L })
 
                 // Existing finishing entries can be cleared without another HTTP request.

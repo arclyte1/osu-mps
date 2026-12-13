@@ -8,10 +8,13 @@ import osu.mps.data.LazerRoomMaxIds
 import osu.mps.data.LazerRoomProgressRepository
 import osu.mps.data.LazerRoomParserQueueDto
 import osu.mps.data.ABORT_RECHECK_DELAY_SECONDS
+import osu.mps.data.NORMAL_RECHECK_DELAY_SECONDS
+import osu.mps.data.isFinishedRoomSnapshot
 import osu.mps.data.LazerSyncRepository
 import osu.mps.osu.GetLazerRoomResult
 import osu.mps.osu.GetLazerSnapshotResult
 import osu.mps.osu.OsuApiService
+import osu.mps.osu.parser.LazerRoomPage
 import java.time.Instant
 
 class LazerRoomsSyncWorker(
@@ -41,7 +44,7 @@ class LazerRoomsSyncWorker(
 
         val next = if (validUpperBound != null) syncRepository.nextRoomId() ?: stored.maxId?.plus(1) ?: AppConfig.startRoomId() else null
         val newCount = if (validUpperBound != null && next != null && next <= validUpperBound) validUpperBound - next + 1 else 0L
-        val before = now.minusSeconds(RECHECK_DELAY_SECONDS)
+        val before = now.minusSeconds(NORMAL_RECHECK_DELAY_SECONDS)
         val abortedBefore = now.minusSeconds(ABORT_RECHECK_DELAY_SECONDS)
         val ready = syncRepository.pendingCount(before, abortedBefore, inFlight.toList())
         return LazerAvailableWork(next, validUpperBound, before, abortedBefore, ready, newCount)
@@ -69,9 +72,7 @@ class LazerRoomsSyncWorker(
             when (val result = osuService.getLazerRoomEvents(entry.roomId, after, parserVersion)) {
                 is GetLazerRoomResult.Success -> {
                     rawJson = result.rawJson
-                    val hasFinishedSnapshot = syncRepository.hasFinishedSnapshot(entry.roomId)
-                    val caughtUp = maxOf(entry.lastParsedEventId, result.page.lastEventId ?: entry.lastParsedEventId) >= result.page.room.lastEventId
-                    if (hasFinishedSnapshot && !caughtUp) {
+                    if (!needsFinalSnapshot(entry, result.page, Instant.now())) {
                         syncRepository.savePage(entry, result.page)
                         logger.debug("Room {}: processed response with {} events, {} playlist items and {} scores", entry.roomId,
                             result.page.events.size, result.page.items.size, result.page.scores.size)
@@ -107,9 +108,6 @@ class LazerRoomsSyncWorker(
         }
     }
 
-    companion object {
-        private const val RECHECK_DELAY_SECONDS = 300L
-    }
 }
 
 data class LazerAvailableWork(val nextId: Long?, val upperBound: Long?, val before: Instant, val abortedBefore: Instant,
@@ -119,3 +117,12 @@ data class LazerAvailableWork(val nextId: Long?, val upperBound: Long?, val befo
 
 internal fun isValidRoomUpperBound(latestRoomId: Long, stored: LazerRoomMaxIds): Boolean =
     stored.maxId?.let { latestRoomId >= it } ?: true
+
+internal fun needsFinalSnapshot(entry: LazerRoomParserQueueDto, page: LazerRoomPage, now: Instant): Boolean {
+    val room = page.room
+    val caughtUp = maxOf(entry.lastParsedEventId, page.lastEventId ?: entry.lastParsedEventId) >= room.lastEventId
+    val recentAbort = page.events.any {
+        it.eventType == "game_aborted" && Instant.parse(it.createdAt).plusSeconds(ABORT_RECHECK_DELAY_SECONDS).isAfter(now)
+    }
+    return caughtUp && !recentAbort && isFinishedRoomSnapshot(room.active, room.endsAt?.let(Instant::parse), now)
+}
