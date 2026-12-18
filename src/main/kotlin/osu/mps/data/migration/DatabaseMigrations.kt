@@ -31,12 +31,14 @@ object DatabaseMigrations {
                 IF changes IS NOT NULL THEN
                     EXECUTE 'ALTER TABLE public.lazer_score ' || changes;
                 END IF;
-                IF EXISTS (
-                    SELECT 1 FROM pg_attribute
-                    WHERE attrelid = to_regclass('public.lazer_maximum_statistics')
-                      AND attname = 'small_tick_hit' AND atttypid = 'smallint'::regtype AND NOT attisdropped
-                ) THEN
-                    ALTER TABLE public.lazer_maximum_statistics ALTER COLUMN small_tick_hit TYPE INTEGER;
+                SELECT string_agg(format('ALTER COLUMN %I TYPE INTEGER', attname), ', ' ORDER BY attname)
+                INTO changes
+                FROM pg_attribute
+                WHERE attrelid = to_regclass('public.lazer_maximum_statistics')
+                  AND attname IN ('small_tick_hit', 'slider_tail_hit')
+                  AND atttypid = 'smallint'::regtype AND NOT attisdropped;
+                IF changes IS NOT NULL THEN
+                    EXECUTE 'ALTER TABLE public.lazer_maximum_statistics ' || changes;
                 END IF;
             END $$;
             """.trimIndent()

@@ -147,7 +147,7 @@ object LazerMaximumStatisticsTable : Table("lazer_maximum_statistics") {
     val largeBonus = integer("large_bonus").nullable()
     val smallBonus = integer("small_bonus").nullable()
     val largeTickHit = integer("large_tick_hit").nullable()
-    val sliderTailHit = short("slider_tail_hit").nullable()
+    val sliderTailHit = integer("slider_tail_hit").nullable()
     val largeTickMiss = short("large_tick_miss").nullable()
     val good = short("good").nullable()
     val perfect = integer("perfect").nullable()
@@ -162,13 +162,13 @@ object LazerMaximumStatisticsTable : Table("lazer_maximum_statistics") {
         "small_bonus" to smallBonus,
         "perfect" to perfect,
         "small_tick_hit" to smallTickHit,
+        "slider_tail_hit" to sliderTailHit,
     )
     val int2Columns = mapOf(
         "ok" to ok,
         "meh" to meh,
         "miss" to miss,
         "ignore_miss" to ignoreMiss,
-        "slider_tail_hit" to sliderTailHit,
         "large_tick_miss" to largeTickMiss,
         "good" to good,
         "combo_break" to comboBreak,

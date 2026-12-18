@@ -210,7 +210,7 @@ class LazerSyncPostgresTest {
                 assertEquals(2, LazerMaximumStatisticsTable.selectAll().count())
                 val largeScore = originalScore.copy(classicTotalScore = 14_002_639_038L, maxCombo = 51_375,
                     statistics = JsonObject(originalScore.statistics + mapOf("great" to JsonPrimitive(43_849), "miss" to JsonPrimitive(43_171), "perfect" to JsonPrimitive(43_607), "ignore_hit" to JsonPrimitive(62_231), "ignore_miss" to JsonPrimitive(43_207), "large_tick_miss" to JsonPrimitive(102_648))),
-                    maximumStatistics = JsonObject(originalScore.maximumStatistics + mapOf("large_bonus" to JsonPrimitive(70_000), "large_tick_hit" to JsonPrimitive(102_315), "small_tick_hit" to JsonPrimitive(65_577))))
+                    maximumStatistics = JsonObject(originalScore.maximumStatistics + mapOf("large_bonus" to JsonPrimitive(70_000), "large_tick_hit" to JsonPrimitive(102_315), "small_tick_hit" to JsonPrimitive(65_577), "slider_tail_hit" to JsonPrimitive(53_914))))
                 repo.savePage(dedupEntry, page.copy(scores = listOf(largeScore)))
                 val storedLargeScore = LazerScoreTable.selectAll().single { it[LazerScoreTable.id] == largeScore.id }
                 assertEquals(14_002_639_038L, storedLargeScore[LazerScoreTable.classicTotalScore])
@@ -225,6 +225,7 @@ class LazerSyncPostgresTest {
                 assertEquals(70_000, storedMaximum[LazerMaximumStatisticsTable.largeBonus])
                 assertEquals(102_315, storedMaximum[LazerMaximumStatisticsTable.largeTickHit])
                 assertEquals(65_577, storedMaximum[LazerMaximumStatisticsTable.smallTickHit])
+                assertEquals(53_914, storedMaximum[LazerMaximumStatisticsTable.sliderTailHit])
 
                 // Changing a leaderboard-bearing status resets only this map's existing scores.
                 val leaderboardBeatmap = page.beatmaps.single()
