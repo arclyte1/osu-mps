@@ -12,6 +12,26 @@ import kotlin.test.assertTrue
 
 class RateLimitedRequestTest {
     @Test
+    fun `retry after accepts dates and seconds and falls back on missing headers`() {
+        assertEquals(12_000L, retryDelayMs("12"))
+        assertEquals(12_000L, retryDelayMs("Thu, 01 Jan 1970 00:00:12 GMT", 0))
+        assertEquals(5_000L, retryDelayMs(null))
+        assertEquals(5_000L, retryDelayMs("invalid"))
+    }
+
+    @Test
+    fun `a cooldown extends an existing wait and cannot be shortened`() = runBlocking {
+        val limiter = PriorityRateLimiter(40)
+        limiter.acquire()
+        val pending = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { limiter.acquire() }
+        val start = System.nanoTime()
+        limiter.pauseFor(150)
+        limiter.pauseFor(1)
+        withTimeout(2000) { pending.await() }
+        assertTrue(System.nanoTime() - start >= 140_000_000L)
+    }
+
+    @Test
     fun `independent limiters pace concurrent requests separately`() = runBlocking {
         val limiters = listOf(PriorityRateLimiter(40), PriorityRateLimiter(40))
         val start = System.nanoTime()

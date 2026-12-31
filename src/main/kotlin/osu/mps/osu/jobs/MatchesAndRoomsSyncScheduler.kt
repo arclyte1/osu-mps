@@ -1,6 +1,7 @@
 package osu.mps.osu.jobs
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -17,6 +18,8 @@ class MatchesAndRoomsSyncScheduler(
     private val osuService: OsuApiService,
 ) : SyncScheduler(1.minutes) {
     private val logger = LoggerFactory.getLogger(javaClass)
+    // Blocking JDBC work shares a 16-connection pool with planning and maintenance.
+    private val workers = Dispatchers.IO.limitedParallelism(12)
     private val allocator = ProportionalQuotaAllocator()
 
     override suspend fun runOnce() = supervisorScope {
@@ -47,7 +50,7 @@ class MatchesAndRoomsSyncScheduler(
                 tasks += lazer.createTasks(lazerAvailable, lazerQuota).map { task -> suspend { lazer.execute(task) } }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { logger.error("Failed to create lazer tasks", e) }
         }
-        tasks.shuffled().forEach { task -> scope.launch { task() } }
+        tasks.shuffled().forEach { task -> scope.launch(workers) { task() } }
         logger.info("Parser work: stable ready={} new={}, lazer ready={} new={}, slots={}, allocated stable={} lazer={}, launched={}",
             stableAvailable?.readyCount, stableAvailable?.newCount, lazerAvailable?.readyCount, lazerAvailable?.newCount,
             capacity, stableQuota, lazerQuota, tasks.size)
@@ -64,7 +67,9 @@ internal class ProportionalQuotaAllocator {
         if (stableDemand == 0L) return 0 to minOf(capacity.toLong(), lazerDemand).toInt()
         if (lazerDemand == 0L) return minOf(capacity.toLong(), stableDemand).toInt() to 0
 
-        val ratio = stableDemand.toDouble() / (stableDemand.toDouble() + lazerDemand.toDouble())
+        // Keep live matches moving while the other parser backfills months of history.
+        val ratio = (stableDemand.toDouble() / (stableDemand.toDouble() + lazerDemand.toDouble()))
+            .coerceIn(0.10, 0.90)
         if (capacity == 1) {
             stableRemainder += ratio
             return if (stableRemainder >= 1.0) { stableRemainder -= 1.0; 1 to 0 } else 0 to 1

@@ -10,7 +10,8 @@ class ProportionalQuotaAllocatorTest {
     fun `allocates proportionally and uses spare capacity`() {
         val allocator = ProportionalQuotaAllocator()
         assertEquals(30 to 60, allocator.allocate(90, 100, 200))
-        assertEquals(2 to 88, allocator.allocate(90, 5, 200))
+        assertEquals(5 to 85, allocator.allocate(90, 5, 200))
+        assertEquals(72 to 648, allocator.allocate(720, 764, 350_868))
         assertEquals(40 to 2, allocator.allocate(90, 40, 2))
         assertEquals(0 to 20, allocator.allocate(90, 0, 20))
         assertEquals(0 to 0, allocator.allocate(0, 10, 10))

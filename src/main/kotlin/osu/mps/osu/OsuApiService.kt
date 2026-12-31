@@ -16,6 +16,9 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.sync.Mutex
@@ -101,6 +104,12 @@ class OsuApiService(configs: List<OsuApiEndpointConfig>) {
 
     private class Endpoint(val config: OsuApiEndpointConfig) {
         val rateLimiter = PriorityRateLimiter((60_000L + config.rateLimitPerMinute - 1) / config.rateLimitPerMinute)
+        suspend fun handleResponse(response: HttpResponse) {
+            if (response.status == HttpStatusCode.TooManyRequests) {
+                rateLimiter.pauseFor(retryDelayMs(response.headers[HttpHeaders.RetryAfter]))
+            }
+        }
+
         val tokenLock = Mutex()
         @Volatile var cachedToken: Token? = null
     }
@@ -136,7 +145,7 @@ class OsuApiService(configs: List<OsuApiEndpointConfig>) {
             authorizedHttpClient.get("${endpoint.config.baseUrl}/api/v2/$path") {
                 headers.append(HttpHeaders.Authorization, "Bearer $token")
                 configure()
-            }
+            }.also { endpoint.handleResponse(it) }
         }
     }
 
@@ -289,7 +298,7 @@ class OsuApiService(configs: List<OsuApiEndpointConfig>) {
                             "scope" to "public"
                         )
                     )
-                }.body<TokenResponse>()
+                }.also { endpoint.handleResponse(it) }.body<TokenResponse>()
             }
 
             val token = Token(
@@ -320,6 +329,15 @@ class OsuApiService(configs: List<OsuApiEndpointConfig>) {
         private const val SOCKET_TIMEOUT_MS = 30_000L
         private const val REQUEST_TIMEOUT_MS = 60_000L
     }
+}
+
+internal fun retryDelayMs(header: String?, nowMs: Long = System.currentTimeMillis()): Long {
+    val value = header?.trim() ?: return 5_000L
+    value.toLongOrNull()?.takeIf { it >= 0 }?.let { return it.coerceIn(1, 86_400) * 1000 }
+    val deadline = runCatching {
+        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
+    }.getOrNull() ?: return 5_000L
+    return (deadline - nowMs).coerceIn(1_000L, 86_400_000L)
 }
 
 internal suspend fun <T> rateLimitedRequest(

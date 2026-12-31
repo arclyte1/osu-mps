@@ -244,7 +244,7 @@
         "reflection": { "type": ["string", "integer"] },
         "accuracy_judge_mode": { "type": ["string", "integer"] },
         "follow_delay": { "type": "number" },
-        "show_approach_circles": { "type": "boolean" },
+        "show_approach_circles": { "enum": [true, false, 0, 1] },
         "hard_rock_offsets": { "type": "boolean" },
         "require_perfect_hits": { "type": "boolean" },
         "repulsion_strength": { "type": "number" },
@@ -281,7 +281,8 @@
         "direction": { "type": ["string", "integer"] },
         "final_rate": { "type": "number" },
         "initial_rate": { "type": "number" },
-        "adjust_pitch": { "type": "boolean" }
+        "start_size": { "type": "number" },
+        "adjust_pitch": { "enum": [true, false, 0, 1] }
       }
     },
     "statistics": {

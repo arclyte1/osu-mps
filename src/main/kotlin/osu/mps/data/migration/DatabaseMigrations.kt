@@ -26,7 +26,7 @@ object DatabaseMigrations {
                 INTO changes
                 FROM pg_attribute
                 WHERE attrelid = to_regclass('public.lazer_score')
-                  AND attname IN ('statistics_ignore_miss', 'statistics_large_tick_miss', 'statistics_ignore_hit')
+                  AND attname IN ('statistics_ignore_miss', 'statistics_large_tick_miss', 'statistics_ignore_hit', 'statistics_good')
                   AND atttypid = 'smallint'::regtype AND NOT attisdropped;
                 IF changes IS NOT NULL THEN
                     EXECUTE 'ALTER TABLE public.lazer_score ' || changes;

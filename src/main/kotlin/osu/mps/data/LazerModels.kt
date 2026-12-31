@@ -216,12 +216,13 @@ object LazerScoreTable : Table("lazer_score") {
     val statisticsLargeTickHit = short("statistics_large_tick_hit").nullable()
     val statisticsSliderTailHit = short("statistics_slider_tail_hit").nullable()
     val statisticsLargeTickMiss = integer("statistics_large_tick_miss").nullable()
-    val statisticsGood = short("statistics_good").nullable()
+    val statisticsGood = integer("statistics_good").nullable()
     val statisticsPerfect = integer("statistics_perfect").nullable()
     val statisticsComboBreak = short("statistics_combo_break").nullable()
     val statisticsSmallTickHit = short("statistics_small_tick_hit").nullable()
     val statisticsSmallTickMiss = short("statistics_small_tick_miss").nullable()
     val statisticsInt4Columns = mapOf(
+        "good" to statisticsGood,
         "miss" to statisticsMiss,
         "great" to statisticsGreat,
         "perfect" to statisticsPerfect,
@@ -236,7 +237,6 @@ object LazerScoreTable : Table("lazer_score") {
         "small_bonus" to statisticsSmallBonus,
         "large_tick_hit" to statisticsLargeTickHit,
         "slider_tail_hit" to statisticsSliderTailHit,
-        "good" to statisticsGood,
         "combo_break" to statisticsComboBreak,
         "small_tick_hit" to statisticsSmallTickHit,
         "small_tick_miss" to statisticsSmallTickMiss,

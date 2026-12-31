@@ -21,7 +21,7 @@ class PriorityRateLimiter(
     private val mutex = Mutex()
     private val queue = PriorityQueue<WaitEntry>()
     private val nextOrder = AtomicLong(0L)
-    private var lastRequestAtNanos: Long? = null
+    private var nextRequestAtNanos = System.nanoTime()
     private var processorRunning = false
 
     suspend fun acquire(priority: RequestPriority = RequestPriority.Normal) {
@@ -61,28 +61,30 @@ class PriorityRateLimiter(
         }
     }
 
+    suspend fun pauseFor(milliseconds: Long) {
+        require(milliseconds >= 0)
+        mutex.withLock {
+            val deadline = System.nanoTime() + milliseconds * 1_000_000L
+            if (deadline - nextRequestAtNanos > 0) nextRequestAtNanos = deadline
+        }
+    }
+
     private suspend fun processLoop() {
         while (true) {
             val waitMs = mutex.withLock {
                 if (queue.isEmpty()) return
-                val last = lastRequestAtNanos
-                if (last == null) 0L else {
-                    val remainingNanos = minIntervalMs * 1_000_000L - (System.nanoTime() - last)
-                    if (remainingNanos <= 0) 0L else (remainingNanos + 999_999L) / 1_000_000L
+                val now = System.nanoTime()
+                val remaining = nextRequestAtNanos - now
+                if (remaining > 0) {
+                    (remaining + 999_999L) / 1_000_000L
+                } else {
+                    nextRequestAtNanos = now + minIntervalMs * 1_000_000L
+                    queue.remove().deferred.complete(Unit)
+                    0L
                 }
             }
-
-            if (waitMs > 0) {
-                delay(waitMs.milliseconds)
-            }
-
-            val deferred = mutex.withLock {
-                val entry = queue.poll() ?: return
-                lastRequestAtNanos = System.nanoTime()
-                entry.deferred
-            }
-
-            deferred.complete(Unit)
+            // A 429 may extend the deadline while this processor sleeps.
+            if (waitMs > 0) delay(waitMs.milliseconds)
         }
     }
 

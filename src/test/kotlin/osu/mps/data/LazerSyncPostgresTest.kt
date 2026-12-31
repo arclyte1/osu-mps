@@ -209,7 +209,7 @@ class LazerSyncPostgresTest {
                 assertTrue(idsByScore[originalScore.id] != idsByScore[zeroMaximum.id])
                 assertEquals(2, LazerMaximumStatisticsTable.selectAll().count())
                 val largeScore = originalScore.copy(classicTotalScore = 14_002_639_038L, maxCombo = 51_375,
-                    statistics = JsonObject(originalScore.statistics + mapOf("great" to JsonPrimitive(43_849), "miss" to JsonPrimitive(43_171), "perfect" to JsonPrimitive(43_607), "ignore_hit" to JsonPrimitive(62_231), "ignore_miss" to JsonPrimitive(43_207), "large_tick_miss" to JsonPrimitive(102_648))),
+                    statistics = JsonObject(originalScore.statistics + mapOf("good" to JsonPrimitive(42_014), "great" to JsonPrimitive(43_849), "miss" to JsonPrimitive(43_171), "perfect" to JsonPrimitive(43_607), "ignore_hit" to JsonPrimitive(62_231), "ignore_miss" to JsonPrimitive(43_207), "large_tick_miss" to JsonPrimitive(102_648))),
                     maximumStatistics = JsonObject(originalScore.maximumStatistics + mapOf("large_bonus" to JsonPrimitive(70_000), "large_tick_hit" to JsonPrimitive(102_315), "small_tick_hit" to JsonPrimitive(65_577), "slider_tail_hit" to JsonPrimitive(53_914))))
                 repo.savePage(dedupEntry, page.copy(scores = listOf(largeScore)))
                 val storedLargeScore = LazerScoreTable.selectAll().single { it[LazerScoreTable.id] == largeScore.id }
@@ -217,6 +217,7 @@ class LazerSyncPostgresTest {
                 assertEquals(43_849, storedLargeScore[LazerScoreTable.statisticsGreat])
                 assertEquals(43_171, storedLargeScore[LazerScoreTable.statisticsMiss])
                 assertEquals(43_607, storedLargeScore[LazerScoreTable.statisticsPerfect])
+                assertEquals(42_014, storedLargeScore[LazerScoreTable.statisticsGood])
                 assertEquals(62_231, storedLargeScore[LazerScoreTable.statisticsIgnoreHit])
                 assertEquals(43_207, storedLargeScore[LazerScoreTable.statisticsIgnoreMiss])
                 assertEquals(102_648, storedLargeScore[LazerScoreTable.statisticsLargeTickMiss])
