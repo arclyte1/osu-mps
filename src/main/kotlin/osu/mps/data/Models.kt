@@ -366,5 +366,6 @@ val SchemaPreStatements: List<DdlAware> = listOf(
 val SchemaPostStatements: List<DdlAware> = listOf(
     StableMatchNameTrgmIndex,
     LazerMaximumStatisticsUniqueIndex,
+    LazerPlaylistItemRoomIndex,
     LazerRankedScoreBeatmapIndex,
 )

@@ -182,6 +182,12 @@ object LazerMaximumStatisticsUniqueIndex : RawDdl(
     drop = listOf("DROP INDEX IF EXISTS lazer_maximum_statistics_values_uidx"),
 )
 
+// Final snapshots reconcile playlist entries by room, including previously removed items.
+object LazerPlaylistItemRoomIndex : RawDdl(
+    create = listOf("CREATE INDEX IF NOT EXISTS lazer_playlist_item_room_idx ON lazer_playlist_item (room_id)"),
+    drop = listOf("DROP INDEX IF EXISTS lazer_playlist_item_room_idx"),
+)
+
 object LazerRankedScoreBeatmapIndex : RawDdl(
     create = listOf("CREATE INDEX IF NOT EXISTS lazer_score_ranked_beatmap_idx ON lazer_score (beatmap_id) WHERE ranked"),
     drop = listOf("DROP INDEX IF EXISTS lazer_score_ranked_beatmap_idx"),
